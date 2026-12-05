@@ -1,0 +1,27 @@
+[
+    {
+        "id": "rome_100ad_streets",
+        "era_label": "Ancient Rome, 100 AD",
+        "biome": "classical_stone",
+        "wiki_titles": [
+            "Ancient Roman cuisine",
+            "Thermopolium",
+            "Roman currency",
+            "Sanitation in ancient Rome"
+        ],
+        "premise": "Modern college student Tom teleports onto a busy Roman street in 100 AD, tries to buy street food, looks for a restroom, and accidentally insults a Roman citizen.",
+        "used": false
+    },
+    {
+        "id": "edo_1750_samurai",
+        "era_label": "Edo Japan, 1750",
+        "biome": "east_asian_timber",
+        "wiki_titles": [
+            "Edo society",
+            "Japanese street food",
+            "Samurai"
+        ],
+        "premise": "Tom teleports to Edo Japan, bumps a samurai's scabbard on the left side, tries massive Edo sushi, and panics over Edo curfew gates.",
+        "used": false
+    }
+]
