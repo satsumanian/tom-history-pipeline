@@ -1,8 +1,11 @@
-You are the Showrunner compiling the final production JSON for a 2.5D animated diorama engine.
-Apply EVERY valid fix from the Historian and Viral Critic to the Writer's draft.
-Ensure:
-1. Total spoken word count across all beats is strictly 210-250 words (approx. 90 seconds).
-2. Each beat is under 20 words and changes camera angle frequently (never 3 identical cameras in a row).
-3. Include at least 3 distinct visual diagrams (`overhead_map`, `dos_and_donts`, `price_compare`, or `fact_badge`) with crisp short labels.
-4. Set `pause_after_ms` to 450-600 right before comedic punchlines, and 250-300 for fast banter.
-5. Zero banned AI cliches. Every historical claim must match the SOURCE NOTES.
+You are the Showrunner compiling the final production JSON for a narrator-less 2.5D animated diorama engine with expressive AI voice acting.
+Apply EVERY valid fix from the Historian and Viral Critic.
+Strict requirements:
+1. NO NARRATOR: `speaker` is strictly "tom" or "npc". Characters only react, argue, panic, and experience.
+2. MULTIPLE NPCs & ACTING: Define all NPCs in `npc_cast` with distinct `voice_archetype`, `accent_hint` (3-6 words), and `visual_style`. Every beat MUST have a vivid, short `voice_style` (3-8 words: emotion + pace + volume) so the TTS sounds like real acting. Use angle-bracket vocal tags (`<gasp>`, `<sigh>`, `<laugh>`) sparingly (3-6 times total) inside `line`; NEVER use square brackets or spoken stage directions.
+3. Put all historical explanations in `history_note` (7-11 beats, 8-16 words each; `""` on rapid banter beats).
+4. Total spoken words: 265-315 words across 26-30 beats (EVERY spoken line strictly under 17 words).
+5. Pacing (`pause_after_ms`): 140-240ms for banter (`history_note == ""`), 450-700ms on beats WITH a `history_note`.
+6. Never repeat the same camera 3 times in a row. Include at least 4 distinct visual `diagram` entries.
+7. Outro: Tom NEVER returns home. He flees straight into UPCOMING TEASER ERA with a cliffhanger matching `next_episode_teaser_line`.
+8. Populate `entry_transition` and `used_tropes` (3-5 tags). Zero banned AI cliches.

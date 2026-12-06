@@ -9,7 +9,22 @@
             "Roman currency",
             "Sanitation in ancient Rome"
         ],
-        "premise": "Modern college student Tom teleports onto a busy Roman street in 100 AD, tries to buy street food, looks for a restroom, and accidentally insults a Roman citizen.",
+        "premise": "Modern college student Tom takes a wrong turn down a misty alley looking for cheap street food and accidentally wanders into Ancient Rome (100 AD), thinking it's an intense movie set until he tries to order food, look for a restroom, and bumps into Roman street rules.",
+        "teaser_seed": "getting chased out of a Roman market over a purple toga and a public toilet sponge",
+        "used": false
+    },
+    {
+        "id": "napoleon_paris_1805",
+        "era_label": "Napoleon's Paris, 1805",
+        "biome": "industrial_brick",
+        "wiki_titles": [
+            "First French Empire",
+            "Napoleonic Code",
+            "French Revolutionary calendar",
+            "Cafés of Paris"
+        ],
+        "premise": "Tom accidentally wanders into Napoleon's Paris in 1805, gets baffled by the 10-day Revolutionary calendar and metric transition, orders coffee wrong at a Parisian cafe, and panics when secret police suspect he is a British spy.",
+        "teaser_seed": "stumbling straight into Napoleon's Paris where a 10-day week and secret police await",
         "used": false
     },
     {
@@ -21,7 +36,34 @@
             "Japanese street food",
             "Samurai"
         ],
-        "premise": "Tom teleports to Edo Japan, bumps a samurai's scabbard on the left side, tries massive Edo sushi, and panics over Edo curfew gates.",
+        "premise": "Tom walks through a side street archway and wanders into Edo Japan (1750), accidentally taps a samurai's scabbard on the left side, gets shocked by massive Edo fast-food sushi, and races the night curfew gates.",
+        "teaser_seed": "accidentally bumping a samurai's sword in Edo Japan right before curfew",
+        "used": false
+    },
+    {
+        "id": "egypt_1250bc_thebes",
+        "era_label": "Ancient Egypt, 1250 BC",
+        "biome": "desert_adobe",
+        "wiki_titles": [
+            "Ancient Egyptian cuisine",
+            "Deir el-Medina",
+            "Ancient Egyptian trade"
+        ],
+        "premise": "Tom steps through a dusty museum service door and wanders into Ancient Egypt (1250 BC), realizes nobody uses coins because workers are paid in bread and beer, and accidentally disrespects a sacred cat.",
+        "teaser_seed": "wandering into Ancient Egypt where cash is useless and offending one cat is a crime",
+        "used": false
+    },
+    {
+        "id": "medieval_paris_1350",
+        "era_label": "Medieval Paris, 1350",
+        "biome": "medieval_europe",
+        "wiki_titles": [
+            "Medieval cuisine",
+            "Sumptuary law",
+            "Paris in the Middle Ages"
+        ],
+        "premise": "Tom ducks out of the rain into an old courtyard and wanders into Medieval Paris (1350), gets yelled at for violating medieval clothing laws with his bright hoodie, and discovers why you never walk close to upper-floor windows.",
+        "teaser_seed": "dodging flying chamber pots and illegal-color clothing laws in Medieval Paris",
         "used": false
     }
 ]
