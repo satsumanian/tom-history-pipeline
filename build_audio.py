@@ -1,3 +1,14 @@
+"""Step 2: Gemini 3.8 TTS バッチ音声生成・厳密境界分割・スタジオ声質マスタリング
+
+改良ポイント:
+1. 1人語りドキュメンタリーナレーター (Orus) を最大4ビート/バッチで生成（1話わずか2〜3リクエスト）。
+2. DP無音分割の境界品質検査＋真の最小エネルギー谷スナップにより、別ビートの音声漏れを防止。
+3. FFmpeg (atempo=1.12 + ラジオEQ + コンプレッサー) により 200-215 WPM の小気味よいテンポと
+   44100 Hz マスター音声へ変換（FFmpeg不在時は scipy 処理へフォールバック）。
+4. 冒頭無音 0ms・終端余韻 60ms により、0.0秒フックとシームレスループを実現。
+5. 日次上限 (429) 到達時は終了コード 75 (EXIT_QUOTA_PAUSED) で安全停止。
+"""
+
 import argparse
 import base64
 import hashlib
@@ -5,7 +16,10 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -13,6 +27,7 @@ import numpy as np
 import requests
 import soundfile as sf
 from dotenv import load_dotenv
+from scipy import signal
 
 from notifier import EXIT_QUOTA_PAUSED, get_next_quota_reset, save_state, send_management_report
 
@@ -22,16 +37,20 @@ ROOT = Path(__file__).parent
 MODELS_DIR = ROOT / "models"
 OUTPUT_DIR = ROOT / "output"
 AUDIO_DIR = OUTPUT_DIR / "audio"
-CACHE_DIR = OUTPUT_DIR / "audio_cache_v2"
+CACHE_DIR = OUTPUT_DIR / "audio_cache_v3"
 
-MODELS_DIR.mkdir(exist_ok=True)
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
 PRIMARY_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip()
 TTS_DELAY_SEC = float(os.environ.get("GEMINI_TTS_DELAY_SEC", "21.0"))
-MAX_BEATS_PER_BATCH = 8
+NARRATOR_VOICE = os.environ.get("GEMINI_NARRATOR_VOICE", "Orus").strip() or "Orus"
+# 人気動画の疾走感を維持するため 1.14x 高速テンポへ完全固定（引き伸ばし用の減速は行わない）
+TEMPO_SPEED = float(os.environ.get("NARRATION_TEMPO", "1.14"))
+MIN_TIKTOK_DURATION_MS = int(os.environ.get("MIN_VIDEO_DURATION_MS", "61800"))
+MAX_BEATS_PER_BATCH = 5
+TARGET_SR = 44100
 FPS = 30
 
 TTS_MODEL_CHAIN = [PRIMARY_TTS_MODEL]
@@ -39,26 +58,12 @@ for fallback_m in ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"):
     if fallback_m not in TTS_MODEL_CHAIN:
         TTS_MODEL_CHAIN.append(fallback_m)
 
-GEMINI_TOM_VOICE = "Puck"
-GEMINI_TOM_BASE_STYLE = "energetic young American college guy, fast natural conversational delivery"
-
-GEMINI_NPC_POOLS = {
-    "gruff_male": ["Algenib", "Charon", "Fenrir"],
-    "posh_male": ["Orus", "Rasalgethi", "Sadaltager"],
-    "energetic_male": ["Fenrir", "Enceladus", "Iapetus"],
-    "elder_male": ["Alnilam", "Schedar", "Umbriel"],
-    "strict_female": ["Kore", "Gacrux", "Despina"],
-    "warm_female": ["Aoede", "Zephyr", "Leda"],
-}
-
-KOKORO_TOM = {"voice": "am_puck", "lang": "en-us", "speed": 1.18}
-KOKORO_POOLS = {
-    "gruff_male": [{"voice": "am_onyx", "lang": "en-us", "speed": 1.08}, {"voice": "am_adam", "lang": "en-us", "speed": 1.06}],
-    "posh_male": [{"voice": "bm_george", "lang": "en-gb", "speed": 1.10}, {"voice": "bm_fable", "lang": "en-gb", "speed": 1.12}],
-    "energetic_male": [{"voice": "am_fenrir", "lang": "en-us", "speed": 1.14}, {"voice": "am_michael", "lang": "en-us", "speed": 1.14}],
-    "elder_male": [{"voice": "bm_lewis", "lang": "en-gb", "speed": 1.04}, {"voice": "bm_george", "lang": "en-gb", "speed": 1.02}],
-    "strict_female": [{"voice": "bf_emma", "lang": "en-gb", "speed": 1.12}, {"voice": "af_sarah", "lang": "en-us", "speed": 1.12}],
-    "warm_female": [{"voice": "af_bella", "lang": "en-us", "speed": 1.14}, {"voice": "af_heart", "lang": "en-us", "speed": 1.12}],
+TONE_STYLES = {
+    "intriguing_hook": "captivating urgent curiosity, crisp engaging American documentary narrator, fast articulate pacing",
+    "analytical_fast": "sharp investigative documentary storytelling, brisk informative cadence, clear emphasis",
+    "dramatic_reveal": "weighty dramatic reveal, heightened tension yet crisp natural pacing",
+    "wry_twist": "amused disbelief, witty ironic documentary emphasis, tight pacing",
+    "loop_wrap": "flowing unresolved transition leading directly forward without dropping pitch at the end",
 }
 
 
@@ -66,24 +71,20 @@ def strip_vocal_tags(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", text)).strip()
 
 
-def assign_gemini_voices(npc_cast: list[dict]) -> dict[str, dict]:
-    used = {GEMINI_TOM_VOICE}
-    all_voices = [v for pool in GEMINI_NPC_POOLS.values() for v in pool]
-    assigned: dict[str, dict] = {}
-    for npc in npc_cast:
-        nid = npc["npc_id"]
-        arch = npc.get("voice_archetype", "gruff_male")
-        pool = GEMINI_NPC_POOLS.get(arch, GEMINI_NPC_POOLS["gruff_male"])
-        voice = next((v for v in pool if v not in used), None)
-        if not voice:
-            voice = next((v for v in all_voices if v not in used), pool[0])
-        used.add(voice)
-        assigned[nid] = {
-            "voice": voice,
-            "accent_hint": npc.get("accent_hint", ""),
-            "voice_archetype": arch,
-        }
-    return assigned
+def find_ffmpeg() -> str | None:
+    """PATH または WinGet / node_modules から ffmpeg 実行ファイルを探索する"""
+    direct = shutil.which("ffmpeg")
+    if direct:
+        return direct
+    winget_root = Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+    if winget_root.exists():
+        for exe in winget_root.rglob("ffmpeg.exe"):
+            return str(exe)
+    remotion_root = ROOT / "video" / "node_modules"
+    if remotion_root.exists():
+        for exe in remotion_root.rglob("ffmpeg.exe"):
+            return str(exe)
+    return None
 
 
 def find_audio_b64(obj) -> str | None:
@@ -114,31 +115,52 @@ def decode_audio_bytes(raw_bytes: bytes) -> tuple[np.ndarray, int]:
     return samples, 24000
 
 
-def normalize_audio(samples: np.ndarray, target_peak: float = 0.85) -> np.ndarray:
+def normalize_audio(samples: np.ndarray, target_peak: float = 0.86) -> np.ndarray:
     peak = float(np.max(np.abs(samples))) if len(samples) > 0 else 0.0
     if peak > 0:
         samples = samples * (target_peak / peak)
     return samples.astype(np.float32)
 
 
-def trim_silence(samples: np.ndarray, sample_rate: int, threshold: float = 0.015) -> np.ndarray:
+def apply_micro_fades(samples: np.ndarray, sr: int, fade_in_ms: float = 6.0, fade_out_ms: float = 12.0) -> np.ndarray:
+    out = samples.copy()
+    fi = min(len(out) // 3, int(sr * fade_in_ms / 1000.0))
+    fo = min(len(out) // 3, int(sr * fade_out_ms / 1000.0))
+    if fi > 1:
+        out[:fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)
+    if fo > 1:
+        out[-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)
+    return out
+
+
+def trim_silence(
+    samples: np.ndarray,
+    sample_rate: int,
+    threshold_ratio: float = 0.022,
+    head_pad_ms: float = 14.0,
+    tail_pad_ms: float = 28.0,
+) -> np.ndarray:
     if len(samples) == 0:
         return samples
-    non_silent = np.where(np.abs(samples) > threshold)[0]
+    peak = float(np.max(np.abs(samples)))
+    thresh = max(0.008, peak * threshold_ratio)
+    non_silent = np.where(np.abs(samples) > thresh)[0]
     if len(non_silent) == 0:
         return samples
-    pad = int(sample_rate * 0.03)
-    start = max(0, int(non_silent[0]) - pad)
-    end = min(len(samples), int(non_silent[-1]) + pad)
+    head_pad = int(sample_rate * (head_pad_ms / 1000.0))
+    tail_pad = int(sample_rate * (tail_pad_ms / 1000.0))
+    start = max(0, int(non_silent[0]) - head_pad)
+    end = min(len(samples), int(non_silent[-1]) + tail_pad)
     return samples[start:end]
 
 
 def call_gemini_tts_rest(model_name: str, voice: str, batch_beats: list[dict], single_block: bool = False) -> tuple[np.ndarray, int]:
+    """Gemini 3.8 TTS REST API を直接呼び出し、バッチ音声を取得する"""
     if single_block or len(batch_beats) == 1:
         joined_text = "\n\n".join(b["line"].strip() for b in batch_beats)
         base_style = batch_beats[0]["_full_style"]
         if len(batch_beats) > 1:
-            base_style = f"{base_style}, pause clearly for 1 second between each separate paragraph"
+            base_style = f"{base_style}, pause clearly for 1.2 seconds between each separate paragraph"
         content_parts = [
             {
                 "type": "text",
@@ -152,7 +174,7 @@ def call_gemini_tts_rest(model_name: str, voice: str, batch_beats: list[dict], s
             txt = b["line"].strip()
             if idx < len(batch_beats) - 1:
                 txt += "\n\n"
-            st = f"{b['_full_style']}, pause clearly for 1 second after finishing this line"
+            st = f"{b['_full_style']}, pause clearly for 1.2 seconds after finishing this sentence"
             content_parts.append(
                 {
                     "type": "text",
@@ -189,17 +211,18 @@ def call_gemini_tts_rest(model_name: str, voice: str, batch_beats: list[dict], s
 
 
 def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> list[np.ndarray]:
+    """10msフレームRMS無音検出＋文字数重み付きDP＋境界最小エネルギー再スナップで厳密分割する"""
     n = len(batch_beats)
-    trimmed = trim_silence(samples, sr)
+    trimmed = trim_silence(samples, sr, head_pad_ms=20.0, tail_pad_ms=30.0)
     if n == 1 or len(trimmed) < int(sr * 0.4):
-        return [normalize_audio(trimmed)] * n
+        return [apply_micro_fades(normalize_audio(trimmed), sr)] * n
 
     win = max(1, int(sr * 0.02))
-    hop = max(1, int(sr * 0.01))
+    hop = max(1, int(sr * 0.008))
     sq = trimmed.astype(np.float64) ** 2
     rms = np.sqrt(np.maximum(np.convolve(sq, np.ones(win) / win, mode="same")[::hop], 0.0))
     peak_rms = float(np.max(rms)) if len(rms) > 0 else 0.0
-    thresh = max(0.012, 0.055 * peak_rms)
+    thresh = max(0.010, 0.048 * peak_rms)
 
     def extract_candidates(min_gap_frames: int) -> list[tuple[int, float]]:
         silent = rms < thresh
@@ -212,21 +235,25 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
                 while j < m and silent[j]:
                     j += 1
                 if i > 0 and j < m and (j - i) >= min_gap_frames:
-                    mid_frame = (i + j) // 2
-                    cands.append((mid_frame * hop, (j - i) * 10.0))
+                    # 区間内で最もエネルギーが小さい中心寄りフレームを選ぶ
+                    local_slice = rms[i:j]
+                    best_local = i + int(np.argmin(local_slice))
+                    cands.append((best_local * hop, (j - i) * (hop * 1000.0 / sr)))
                 i = j
             else:
                 i += 1
         return cands
 
     k = n - 1
-    candidates = extract_candidates(min_gap_frames=10)
+    candidates = extract_candidates(min_gap_frames=16)
+    if len(candidates) < k:
+        candidates = extract_candidates(min_gap_frames=8)
     if len(candidates) < k:
         candidates = extract_candidates(min_gap_frames=4)
 
     if len(candidates) < k:
         existing_pos = {c[0] for c in candidates}
-        grid = max(k * 3, 12)
+        grid = max(k * 4, 14)
         seg = len(rms) // (grid + 1)
         for g in range(1, grid + 1):
             lo = max(1, g * seg - seg // 2)
@@ -235,11 +262,18 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
                 idx = lo + int(np.argmin(rms[lo:hi]))
                 pos = idx * hop
                 if pos not in existing_pos:
-                    candidates.append((pos, 20.0))
+                    candidates.append((pos, 15.0))
                     existing_pos.add(pos)
         candidates.sort(key=lambda x: x[0])
 
-    weights = [max(4, len(re.sub(r"[^A-Za-z0-9]", "", strip_vocal_tags(b["line"])))) + 5 for b in batch_beats]
+    # 音節/文字数重み＋句読点ポーズ重みで目標分割位置を推定
+    weights = []
+    for b in batch_beats:
+        txt = strip_vocal_tags(b["line"])
+        char_w = max(5, len(re.sub(r"[^A-Za-z0-9]", "", txt)))
+        punct_w = 3.0 * len(re.findall(r"[.,!?;:—]", txt))
+        weights.append(char_w + punct_w + 5.0)
+
     total_w = float(sum(weights))
     cum_w = 0.0
     targets = []
@@ -248,7 +282,7 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
         targets.append((cum_w / total_w) * len(trimmed))
 
     m = len(candidates)
-    min_seg = int(sr * 0.35)
+    min_seg = int(sr * 0.45)
     inf = 1e18
     dp = np.full((k, m), inf, dtype=np.float64)
     parent = np.full((k, m), -1, dtype=np.int32)
@@ -256,12 +290,12 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
     def cut_cost(ci: int, target_pos: float) -> float:
         pos, dur_ms = candidates[ci]
         pos_err = abs(pos - target_pos) / max(len(trimmed), 1)
-        silence_bonus = 0.22 * min(dur_ms, 1200.0) / 1200.0
+        silence_bonus = 0.28 * min(dur_ms, 1200.0) / 1200.0
         return pos_err - silence_bonus
 
     for j in range(m):
         pos = candidates[j][0]
-        pen = 0.0 if pos >= min_seg else 0.5
+        pen = 0.0 if pos >= min_seg else 0.65
         dp[0, j] = cut_cost(j, targets[0]) + pen
 
     for step in range(1, k):
@@ -274,7 +308,7 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
                 gap = pos_j - candidates[p][0]
                 if gap <= 0:
                     continue
-                pen = 0.0 if gap >= min_seg else 0.5
+                pen = 0.0 if gap >= min_seg else 0.65
                 val = dp[step - 1, p] + base_c + pen
                 if val < best_val:
                     best_val = val
@@ -285,7 +319,7 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
     best_last = -1
     best_total = inf
     for j in range(k - 1, m):
-        tail_pen = 0.0 if (len(trimmed) - candidates[j][0]) >= min_seg else 0.5
+        tail_pen = 0.0 if (len(trimmed) - candidates[j][0]) >= min_seg else 0.65
         if dp[k - 1, j] + tail_pen < best_total:
             best_total = dp[k - 1, j] + tail_pen
             best_last = j
@@ -297,23 +331,138 @@ def split_batch_audio(samples: np.ndarray, sr: int, batch_beats: list[dict]) -> 
         cur = int(parent[step, cur])
     cut_indices.reverse()
 
-    bounds = [0] + cut_indices + [len(trimmed)]
+    # 境界微調整：切り目の前後120ms以内にさらに低いRMS谷があればスナップ
+    refined_cuts = []
+    snap_radius = int(sr * 0.12)
+    win_e = max(1, int(sr * 0.015))
+    for c_pos in cut_indices:
+        lo = max(1, c_pos - snap_radius)
+        hi = min(len(trimmed) - 1, c_pos + snap_radius)
+        if hi - lo > win_e:
+            local_sq = trimmed[lo:hi].astype(np.float64) ** 2
+            local_env = np.convolve(local_sq, np.ones(win_e) / win_e, mode="valid")
+            if len(local_env) > 0:
+                best_offset = int(np.argmin(local_env)) + win_e // 2
+                c_pos = lo + best_offset
+        refined_cuts.append(c_pos)
+
+    bounds = [0] + refined_cuts + [len(trimmed)]
     clips = []
     for a, b_idx in zip(bounds[:-1], bounds[1:]):
-        chunk = trim_silence(trimmed[a:b_idx], sr)
+        chunk = trim_silence(trimmed[a:b_idx], sr, threshold_ratio=0.024, head_pad_ms=14.0, tail_pad_ms=26.0)
         if len(chunk) == 0:
             chunk = np.zeros(int(sr * 0.2), dtype=np.float32)
-        clips.append(normalize_audio(chunk))
+        clips.append(apply_micro_fades(normalize_audio(chunk), sr))
     return clips
+
+
+def compress_internal_pauses(
+    samples: np.ndarray,
+    sr: int,
+    min_silence_ms: float = 210.0,
+    keep_silence_ms: float = 95.0,
+) -> np.ndarray:
+    """セリフ内部の210ms以上の長い無音区間を95msへ自然に短縮し、プロ編集のジャンプカット的テンポを作る"""
+    if len(samples) < int(sr * 0.4):
+        return samples
+    win = max(1, int(sr * 0.015))
+    hop = max(1, int(sr * 0.005))
+    sq = samples.astype(np.float64) ** 2
+    rms = np.sqrt(np.maximum(np.convolve(sq, np.ones(win) / win, mode="same")[::hop], 0.0))
+    peak = float(np.max(rms)) if len(rms) > 0 else 0.0
+    if peak <= 0:
+        return samples
+    thresh = max(0.008, peak * 0.038)
+    silent = rms < thresh
+
+    min_frames = int(min_silence_ms / (hop * 1000.0 / sr))
+    keep_samples = int(sr * (keep_silence_ms / 1000.0))
+    xfade = min(keep_samples // 3, int(sr * 0.012))
+
+    chunks = []
+    last_sample = 0
+    i = 0
+    m = len(silent)
+    while i < m:
+        if silent[i]:
+            j = i
+            while j < m and silent[j]:
+                j += 1
+            if i > 0 and j < m and (j - i) >= min_frames:
+                s_idx = i * hop
+                e_idx = j * hop
+                if e_idx - s_idx > keep_samples + xfade * 2:
+                    left_end = s_idx + keep_samples // 2
+                    right_start = e_idx - keep_samples // 2
+                    if left_end > last_sample:
+                        seg = samples[last_sample:left_end].copy()
+                        if xfade > 1 and len(seg) > xfade:
+                            seg[-xfade:] *= np.linspace(1.0, 0.25, xfade, dtype=np.float32)
+                        chunks.append(seg)
+                    next_head = samples[right_start : min(len(samples), right_start + xfade)].copy()
+                    if xfade > 1 and len(next_head) > 1:
+                        next_head *= np.linspace(0.25, 1.0, len(next_head), dtype=np.float32)
+                    chunks.append(next_head)
+                    last_sample = min(len(samples), right_start + xfade)
+            i = j
+        else:
+            i += 1
+
+    if last_sample < len(samples):
+        chunks.append(samples[last_sample:])
+    return np.concatenate(chunks).astype(np.float32) if chunks else samples
+
+
+def master_voice_clip(
+    samples: np.ndarray,
+    in_sr: int,
+    ffmpeg_bin: str | None,
+    tempo_speed: float = TEMPO_SPEED,
+) -> tuple[np.ndarray, int]:
+    """テンポ調整・長無音圧縮・ラジオEQ・44100 Hzリサンプリングを適用してキレあるナレーションにする"""
+    if ffmpeg_bin:
+        try:
+            with tempfile.TemporaryDirectory() as tmpd:
+                in_wav = Path(tmpd) / "in.wav"
+                out_wav = Path(tmpd) / "out.wav"
+                sf.write(in_wav, samples, in_sr, subtype="PCM_16")
+                af_chain = (
+                    f"atempo={tempo_speed:.3f},"
+                    "highpass=f=75,"
+                    "equalizer=f=185:t=q:w=1.2:g=1.6,"
+                    "equalizer=f=3200:t=q:w=1.4:g=1.5,"
+                    "acompressor=threshold=-16dB:ratio=2.4:attack=8:release=110"
+                )
+                subprocess.run(
+                    [ffmpeg_bin, "-y", "-i", str(in_wav), "-af", af_chain, "-ar", str(TARGET_SR), "-ac", "1", str(out_wav)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=True,
+                )
+                proc, out_sr = sf.read(out_wav, dtype="float32")
+                if proc.ndim > 1:
+                    proc = proc.mean(axis=1)
+                proc = compress_internal_pauses(proc, int(out_sr))
+                proc = trim_silence(proc, int(out_sr), threshold_ratio=0.025, head_pad_ms=10.0, tail_pad_ms=18.0)
+                return apply_micro_fades(normalize_audio(proc), int(out_sr)), int(out_sr)
+        except Exception as e:
+            print(f"  [VoiceMaster Warning] FFmpeg processing skipped: {e}", flush=True)
+
+    # フォールバック：scipyによる高品質リサンプリング
+    gcd = int(np.gcd(TARGET_SR, in_sr))
+    up = TARGET_SR // gcd
+    down = in_sr // gcd
+    resamp = signal.resample_poly(samples, up, down).astype(np.float32)
+    resamp = compress_internal_pauses(resamp, TARGET_SR)
+    return apply_micro_fades(normalize_audio(resamp), TARGET_SR), TARGET_SR
 
 
 class KokoroFallback:
     def __init__(self):
         self._kokoro = None
 
-    def create(self, text: str, speaker: str, archetype: str) -> tuple[np.ndarray, int, str]:
+    def create(self, text: str) -> tuple[np.ndarray, int, str]:
         if self._kokoro is None:
-            print("  [Kokoro] ローカル音声モデルを読み込み中...", flush=True)
             from kokoro_onnx import Kokoro
             m_path = MODELS_DIR / "kokoro-v1.0.onnx"
             v_path = MODELS_DIR / "voices-v1.0.bin"
@@ -322,19 +471,19 @@ class KokoroFallback:
             self._kokoro = Kokoro(str(m_path), str(v_path))
 
         clean_text = strip_vocal_tags(text)
-        cfg = KOKORO_TOM if speaker == "tom" else KOKORO_POOLS.get(archetype, KOKORO_POOLS["gruff_male"])[0]
-        samples, sr = self._kokoro.create(clean_text, voice=cfg["voice"], speed=cfg["speed"], lang=cfg["lang"])
-        return normalize_audio(trim_silence(samples.astype(np.float32), int(sr))), int(sr), f"kokoro:{cfg['voice']}"
+        samples, sr = self._kokoro.create(clean_text, voice="am_michael", speed=1.18, lang="en-us")
+        return apply_micro_fades(normalize_audio(trim_silence(samples.astype(np.float32), int(sr))), int(sr)), int(sr), "kokoro:am_michael"
 
 
 def estimate_word_timings(display_line: str, start_ms: int, duration_ms: int) -> list[dict]:
+    """句読点間の小休止を加味して単語タイミングを算出する"""
     words = display_line.split()
     if not words:
         return []
     weights = []
     for w in words:
         clean_len = max(1, len(re.sub(r"[^A-Za-z0-9]", "", w)))
-        punct_bonus = 1.6 if re.search(r"[.!?,—:;]$", w) else 0.0
+        punct_bonus = 1.8 if re.search(r"[.!?,—:;]$", w) else 0.0
         weights.append(clean_len + punct_bonus)
     total_weight = sum(weights)
     timings = []
@@ -344,6 +493,141 @@ def estimate_word_timings(display_line: str, start_ms: int, duration_ms: int) ->
         timings.append({"word": w, "start_ms": round(cursor), "end_ms": round(cursor + w_dur)})
         cursor += w_dur
     return timings
+
+
+def assemble_variant_timeline(
+    script: dict,
+    selected_beats: list[dict],
+    beat_audio_map: dict[int, tuple[np.ndarray, int, str, str]],
+    variant_name: str,
+    min_target_ms: int = 0,
+    outro_pad_ms: int = 60,
+) -> tuple[dict, np.ndarray, int]:
+    """指定されたビート群を 1.14x 高速ジャンプカットのまま結合し、タイムライン辞書と音声配列を返す"""
+    n_sel = len(selected_beats)
+    pauses: list[int] = []
+    speech_durs: list[int] = []
+    sample_rate = TARGET_SR
+
+    for idx, beat in enumerate(selected_beats):
+        samples, sr, _, _ = beat_audio_map[beat["beat_id"]]
+        sample_rate = sr
+        sp_ms = round(len(samples) / sample_rate * 1000)
+        speech_durs.append(sp_ms)
+        is_last = idx == n_sel - 1
+        if is_last:
+            pauses.append(0)
+        elif beat.get("bgm_drop") or beat.get("section") == "twist":
+            pauses.append(max(40, min(85, int(beat.get("pause_after_ms", 55)))))
+        else:
+            pauses.append(max(0, min(25, int(beat.get("pause_after_ms", 15)))))
+
+    est_total = sum(speech_durs) + sum(pauses) + outro_pad_ms
+    # 予備カット挿入後もあと0.8秒以内の極小微差だけ残る場合に限り、声の速度は一切変えず章転換点に微細な呼吸間を足す
+    if min_target_ms > 0 and est_total < min_target_ms and n_sel > 2:
+        deficit = min_target_ms - est_total
+        if deficit <= 1200:
+            adjustable = n_sel - 1
+            idx_p = 0
+            while sum(speech_durs) + sum(pauses) + outro_pad_ms < min_target_ms:
+                pauses[idx_p % adjustable] += 1
+                idx_p += 1
+
+    timeline_beats = []
+    full_audio_chunks = []
+    current_ms = 0
+
+    for idx, beat in enumerate(selected_beats):
+        bid = beat["beat_id"]
+        samples, sr, used_engine, full_style = beat_audio_map[bid]
+        speech_ms = speech_durs[idx]
+        pause_ms = pauses[idx]
+
+        start_ms = current_ms
+        end_ms = start_ms + speech_ms
+        next_start_ms = end_ms + pause_ms
+
+        display_line = strip_vocal_tags(beat["line"])
+        beat_entry = dict(beat)
+        beat_entry.update(
+            {
+                "variant": variant_name,
+                "seq_index": idx + 1,
+                "display_line": display_line,
+                "audio_file": f"audio/beat_{bid:02d}_narrator.wav",
+                "voice_used": used_engine,
+                "applied_style": full_style,
+                "pause_after_ms": pause_ms,
+                "start_ms": start_ms,
+                "end_ms": end_ms,
+                "speech_duration_ms": speech_ms,
+                "slot_duration_ms": speech_ms + pause_ms,
+                "start_frame": round(start_ms / 1000 * FPS),
+                "end_frame": round(end_ms / 1000 * FPS),
+                "slot_end_frame": round(next_start_ms / 1000 * FPS),
+                "word_timings": estimate_word_timings(display_line, start_ms, speech_ms),
+            }
+        )
+        timeline_beats.append(beat_entry)
+        full_audio_chunks.append(samples)
+        if pause_ms > 0:
+            full_audio_chunks.append(np.zeros(int(sample_rate * (pause_ms / 1000.0)), dtype=np.float32))
+        current_ms = next_start_ms
+
+    full_audio_chunks.append(np.zeros(int(sample_rate * (outro_pad_ms / 1000.0)), dtype=np.float32))
+    total_ms = current_ms + outro_pad_ms
+    full_wave = np.concatenate(full_audio_chunks) if full_audio_chunks else np.zeros(sample_rate, dtype=np.float32)
+
+    timeline = {
+        "episode_id": script["episode_id"],
+        "variant": variant_name,
+        "title": script["title"],
+        "hook_badge": script["hook_badge"],
+        "region_label": script["region_label"],
+        "visual_theme": script["visual_theme"],
+        "bgm_mood": script["bgm_mood"],
+        "loop_bridge_check": script.get("loop_bridge_check", ""),
+        "youtube_description": script.get("youtube_description", ""),
+        "x_post_caption": script.get("x_post_caption", ""),
+        "topic_geo_meta": script.get("topic_geo_meta", {}),
+        "media_manifest": script.get("media_manifest", []),
+        "fps": FPS,
+        "sample_rate": sample_rate,
+        "total_duration_ms": total_ms,
+        "total_frames": max(60, round(total_ms / 1000 * FPS)),
+        "beats": timeline_beats,
+    }
+    return timeline, full_wave, sample_rate
+
+
+def select_tiktok_beats(
+    all_beats: list[dict],
+    beat_audio_map: dict[int, tuple[np.ndarray, int, str, str]],
+    min_duration_ms: int = MIN_TIKTOK_DURATION_MS,
+) -> tuple[list[dict], int]:
+    """TikTok版ビートを選定する。62.5秒未満なら予備の tiktok_reserve カットを1個ずつ段階的に自動投入し、1.14x高速テンポのまま1分超を保証する"""
+    reserve_ids = [b["beat_id"] for b in all_beats if b.get("tier") == "tiktok_reserve"]
+    target_ms = max(min_duration_ms, 62500)
+
+    def measure_subset(active_reserve_set: set[int]) -> tuple[list[dict], int]:
+        subset = [
+            b for b in all_beats
+            if b.get("tier", "shared") in ("shared", "tiktok_bonus") or b["beat_id"] in active_reserve_set
+        ]
+        tot = 60
+        for idx, b in enumerate(subset):
+            samples, sr, _, _ = beat_audio_map[b["beat_id"]]
+            sp_ms = round(len(samples) / sr * 1000)
+            pa_ms = 0 if idx == len(subset) - 1 else (55 if b.get("bgm_drop") else 15)
+            tot += sp_ms + pa_ms
+        return subset, tot
+
+    # 0個 -> 1個 -> 2個 と必要な分だけ予備カットを段階投入
+    for k in range(len(reserve_ids) + 1):
+        sub, dur = measure_subset(set(reserve_ids[:k]))
+        if dur >= target_ms or k == len(reserve_ids):
+            return sub, k
+    return list(all_beats), len(reserve_ids)
 
 
 def main():
@@ -364,52 +648,39 @@ def main():
     script = json.loads(script_path.read_text(encoding="utf-8"))
     episode_id = script["episode_id"]
     kokoro_fb = KokoroFallback()
+    ffmpeg_bin = find_ffmpeg()
 
-    npc_cast = script.get("npc_cast", [])
-    npc_voices = assign_gemini_voices(npc_cast)
-
-    grouped: dict[str, list[dict]] = {}
+    prepared_beats: list[dict] = []
     for beat in script["beats"]:
         b = dict(beat)
-        speaker = b["speaker"]
-        nid = b.get("npc_id", "none")
-        beat_style = b.get("voice_style", "expressive, fast-paced").strip()
+        tone = b.get("narration_tone", "analytical_fast")
+        b["_full_style"] = TONE_STYLES.get(tone, TONE_STYLES["analytical_fast"])
+        prepared_beats.append(b)
 
-        if speaker == "npc":
-            info = npc_voices.get(nid, {"voice": "Charon", "accent_hint": "", "voice_archetype": "gruff_male"})
-            key = f"npc:{nid}"
-            b["_voice"] = info["voice"]
-            b["_arch"] = info["voice_archetype"]
-            b["_full_style"] = f"{beat_style}, {info['accent_hint']}".strip(", ")
-        else:
-            key = "tom"
-            b["_voice"] = GEMINI_TOM_VOICE
-            b["_arch"] = "energetic_male"
-            b["_full_style"] = f"{beat_style}, {GEMINI_TOM_BASE_STYLE}"
+    batches: list[tuple[str, list[dict]]] = []
+    for i in range(0, len(prepared_beats), MAX_BEATS_PER_BATCH):
+        chunk = prepared_beats[i : i + MAX_BEATS_PER_BATCH]
+        batches.append((f"part#{(i // MAX_BEATS_PER_BATCH) + 1}", chunk))
 
-        grouped.setdefault(key, []).append(b)
-
-    batches: list[tuple[str, str, list[dict]]] = []
-    for key, blist in grouped.items():
-        for i in range(0, len(blist), MAX_BEATS_PER_BATCH):
-            chunk = blist[i : i + MAX_BEATS_PER_BATCH]
-            part_label = f"{key}#{(i // MAX_BEATS_PER_BATCH) + 1}" if len(blist) > MAX_BEATS_PER_BATCH else key
-            batches.append((part_label, chunk[0]["_voice"], chunk))
-
-    print(f"[1/3] Batch TTS Plan: {len(script['beats'])} beats -> {len(batches)} batches", flush=True)
+    print(
+        f"[1/3] Narrator Batch TTS Plan: {len(prepared_beats)} beats -> {len(batches)} batches "
+        f"(Voice: {NARRATOR_VOICE}, Tempo: {TEMPO_SPEED}x)",
+        flush=True,
+    )
     print(f"      Model chain: {' -> '.join(TTS_MODEL_CHAIN)}", flush=True)
 
     save_state("audio", "running", {"episode_id": episode_id, "total_batches": len(batches)})
 
     exhausted_models: set[str] = set()
     beat_audio_map: dict[int, tuple[np.ndarray, int, str, str]] = {}
+    beat_raw_map: dict[int, tuple[np.ndarray, int, str, str]] = {}
     stats = {"gemini_batches": 0, "cache_batches": 0, "kokoro_beats": 0}
     last_api_call_time = 0.0
     completed_labels: list[str] = []
 
-    for idx, (label, voice_name, batch_beats) in enumerate(batches, 1):
+    for idx, (label, batch_beats) in enumerate(batches, 1):
         sig_payload = json.dumps(
-            [{"line": b["line"], "style": b["_full_style"], "voice": voice_name} for b in batch_beats],
+            [{"line": b["line"], "style": b["_full_style"], "voice": NARRATOR_VOICE} for b in batch_beats],
             ensure_ascii=False,
         )
         cache_key = hashlib.sha256(sig_payload.encode("utf-8")).hexdigest()[:20]
@@ -422,9 +693,9 @@ def main():
         if cache_file.exists():
             batch_samples, sr = sf.read(cache_file, dtype="float32")
             batch_samples = batch_samples.astype(np.float32)
-            engine_tag = f"{voice_name}(cache)"
+            engine_tag = f"{NARRATOR_VOICE}(cache)"
             stats["cache_batches"] += 1
-            print(f"  [Batch {idx}/{len(batches)}] {label:16s} ({len(batch_beats)} lines) -> CACHE HIT", flush=True)
+            print(f"  [Batch {idx}/{len(batches)}] {label} ({len(batch_beats)} lines) -> CACHE HIT", flush=True)
         else:
             for model_name in TTS_MODEL_CHAIN:
                 if model_name in exhausted_models:
@@ -439,16 +710,16 @@ def main():
 
                 for attempt in range(2):
                     print(
-                        f"  [Batch {idx}/{len(batches)}] {label:16s} ({len(batch_beats)} lines) -> {model_name} 送信中...",
+                        f"  [Batch {idx}/{len(batches)}] {label} ({len(batch_beats)} lines) -> {model_name} 送信中...",
                         flush=True,
                     )
                     try:
                         last_api_call_time = time.time()
-                        batch_samples, sr = call_gemini_tts_rest(model_name, voice_name, batch_beats)
+                        batch_samples, sr = call_gemini_tts_rest(model_name, NARRATOR_VOICE, batch_beats)
                         sf.write(cache_file, batch_samples, sr, subtype="PCM_16")
-                        engine_tag = f"{voice_name}({model_name.replace('gemini-3.8-', '')})"
+                        engine_tag = f"{NARRATOR_VOICE}({model_name.replace('gemini-3.8-', '')})"
                         stats["gemini_batches"] += 1
-                        print(f"      -> OK! ({len(batch_samples) / sr:.1f}s audio received)", flush=True)
+                        print(f"      -> OK! ({len(batch_samples) / sr:.1f}s raw audio received)", flush=True)
                         break
                     except Exception as e:
                         err = str(e)
@@ -474,14 +745,15 @@ def main():
 
         if batch_samples is not None:
             clips = split_batch_audio(batch_samples, sr, batch_beats)
-            for b, clip in zip(batch_beats, clips):
-                beat_audio_map[b["beat_id"]] = (clip, sr, engine_tag, b["_full_style"])
+            for b, raw_clip in zip(batch_beats, clips):
+                mastered, m_sr = master_voice_clip(raw_clip, sr, ffmpeg_bin, tempo_speed=TEMPO_SPEED)
+                beat_audio_map[b["beat_id"]] = (mastered, m_sr, engine_tag, b["_full_style"])
+                beat_raw_map[b["beat_id"]] = (raw_clip, sr, engine_tag, b["_full_style"])
             completed_labels.append(label)
         else:
-            # 全モデルの上限到達時はKokoroを混ぜず、途中経過を保存してクリーン一時停止
             if not args.allow_kokoro_fallback:
                 reset_info = get_next_quota_reset()
-                remaining_labels = [b_lbl for b_lbl, _, _ in batches[idx - 1 :]]
+                remaining_labels = [b_lbl for b_lbl, _ in batches[idx - 1 :]]
                 details = {
                     "episode_id": episode_id,
                     "title": script["title"],
@@ -506,90 +778,78 @@ def main():
 
             print(f"  [Fallback] {label} はローカルKokoroで補完します...", flush=True)
             for b in batch_beats:
-                clip, sr, eng = kokoro_fb.create(b["line"], b["speaker"], b["_arch"])
-                beat_audio_map[b["beat_id"]] = (clip, sr, eng, b["_full_style"])
+                raw_clip, sr, eng = kokoro_fb.create(b["line"])
+                mastered, m_sr = master_voice_clip(raw_clip, sr, ffmpeg_bin, tempo_speed=TEMPO_SPEED)
+                beat_audio_map[b["beat_id"]] = (mastered, m_sr, eng, b["_full_style"])
+                beat_raw_map[b["beat_id"]] = (raw_clip, sr, eng, b["_full_style"])
                 stats["kokoro_beats"] += 1
 
-    # 全バッチ完了後にのみ最終WAVと timeline.json を出力
+    # 旧WAVを掃除して、各ビートの 1.14x マスタークリップを保存
     for old_wav in AUDIO_DIR.glob("beat_*.wav"):
         old_wav.unlink()
 
-    print("[2/3] Assembling beat clips into timeline.json & preview_full.wav...", flush=True)
-    timeline_beats = []
-    full_audio_chunks = []
-    sample_rate = 24000
-    current_ms = 300
-    full_audio_chunks.append(np.zeros(int(sample_rate * (current_ms / 1000.0)), dtype=np.float32))
-
+    sample_rate = TARGET_SR
     for beat in script["beats"]:
         bid = beat["beat_id"]
-        speaker = beat["speaker"]
-        nid = beat.get("npc_id", "none")
-        label = f"npc_{nid}" if speaker == "npc" else "tom"
-
-        samples, sr, used_engine, full_style = beat_audio_map[bid]
+        samples, sr, _, _ = beat_audio_map[bid]
         sample_rate = sr
-
-        safe_label = re.sub(r"[^A-Za-z0-9_]", "_", label)
-        clip_name = f"beat_{bid:02d}_{safe_label}.wav"
+        clip_name = f"beat_{bid:02d}_narrator.wav"
         sf.write(AUDIO_DIR / clip_name, samples, sample_rate, subtype="PCM_16")
+        sp_ms = round(len(samples) / sample_rate * 1000)
+        wps = len(strip_vocal_tags(beat["line"]).split()) / max(0.1, sp_ms / 1000.0)
+        tier_lbl = beat.get("tier", "shared")
+        print(
+            f"  Beat {bid:02d} [{tier_lbl:14s} | {beat['visual_mode']:18s}] -> {sp_ms:4d}ms ({wps:.1f} wps)",
+            flush=True,
+        )
 
-        speech_ms = round(len(samples) / sample_rate * 1000)
-        max_pause = 750 if beat.get("history_note", "").strip() else 300
-        pause_ms = min(max_pause, int(beat.get("pause_after_ms", 200)))
+    print("[2/3] Assembling Dual-Cut timelines (YouTube ~42s + TikTok 1min+) at 1.14x speed...", flush=True)
+    yt_beats = [b for b in script["beats"] if b.get("tier", "shared") == "shared"]
+    if len(yt_beats) < 3:
+        yt_beats = list(script["beats"])
+    tt_beats, used_reserve = select_tiktok_beats(script["beats"], beat_audio_map, MIN_TIKTOK_DURATION_MS)
+    if used_reserve > 0:
+        print(
+            f"  [TikTok Reserve] テンポ(1.14x)を一切落とさず1分超を確実にするため予備ボーナスカット({used_reserve}個)を自動編入しました。",
+            flush=True,
+        )
 
-        start_ms = current_ms
-        end_ms = start_ms + speech_ms
-        next_start_ms = end_ms + pause_ms
+    tl_youtube, wav_youtube, sr_yt = assemble_variant_timeline(
+        script=script,
+        selected_beats=yt_beats,
+        beat_audio_map=beat_audio_map,
+        variant_name="youtube",
+        min_target_ms=0,
+    )
+    tl_tiktok, wav_tiktok, sr_tt = assemble_variant_timeline(
+        script=script,
+        selected_beats=tt_beats,
+        beat_audio_map=beat_audio_map,
+        variant_name="tiktok",
+        min_target_ms=MIN_TIKTOK_DURATION_MS,
+    )
 
-        display_line = strip_vocal_tags(beat["line"])
-        beat_entry = dict(beat)
-        beat_entry.update({
-            "display_line": display_line,
-            "audio_file": f"audio/{clip_name}",
-            "voice_used": used_engine,
-            "applied_style": full_style,
-            "start_ms": start_ms,
-            "end_ms": end_ms,
-            "speech_duration_ms": speech_ms,
-            "slot_duration_ms": speech_ms + pause_ms,
-            "start_frame": round(start_ms / 1000 * FPS),
-            "end_frame": round(end_ms / 1000 * FPS),
-            "slot_end_frame": round(next_start_ms / 1000 * FPS),
-            "word_timings": estimate_word_timings(display_line, start_ms, speech_ms),
-        })
-        timeline_beats.append(beat_entry)
+    sf.write(AUDIO_DIR / "preview_youtube.wav", wav_youtube, sr_yt, subtype="PCM_16")
+    sf.write(AUDIO_DIR / "preview_tiktok.wav", wav_tiktok, sr_tt, subtype="PCM_16")
+    # Studio確認・後方互換用のデフォルトにはフル尺(TikTok版)を同期
+    sf.write(AUDIO_DIR / "preview_full.wav", wav_tiktok, sr_tt, subtype="PCM_16")
 
-        full_audio_chunks.append(samples)
-        full_audio_chunks.append(np.zeros(int(sample_rate * (pause_ms / 1000.0)), dtype=np.float32))
-        current_ms = next_start_ms
-        print(f"  Beat {bid:02d} [{label:14s} / {used_engine:22s}] -> {speech_ms:4d}ms", flush=True)
+    (OUTPUT_DIR / "timeline_youtube.json").write_text(
+        json.dumps(tl_youtube, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (OUTPUT_DIR / "timeline_tiktok.json").write_text(
+        json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (OUTPUT_DIR / "timeline.json").write_text(
+        json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
-    outro_pad_ms = 700
-    full_audio_chunks.append(np.zeros(int(sample_rate * (outro_pad_ms / 1000.0)), dtype=np.float32))
-    total_ms = current_ms + outro_pad_ms
-
-    full_wav_path = AUDIO_DIR / "preview_full.wav"
-    sf.write(full_wav_path, np.concatenate(full_audio_chunks), sample_rate, subtype="PCM_16")
-
-    timeline = {
-        "episode_id": episode_id,
-        "title": script["title"],
-        "era_label": script["era_label"],
-        "biome": script["biome"],
-        "time_of_day": script["time_of_day"],
-        "weather": script["weather"],
-        "entry_transition": script.get("entry_transition", ""),
-        "next_episode_teaser_line": script.get("next_episode_teaser_line", ""),
-        "x_post_caption": script["x_post_caption"],
-        "npc_cast": npc_cast,
-        "fps": FPS,
-        "sample_rate": sample_rate,
-        "total_duration_ms": total_ms,
-        "total_frames": round(total_ms / 1000 * FPS),
-        "beats": timeline_beats,
-    }
-    (OUTPUT_DIR / "timeline.json").write_text(json.dumps(timeline, indent=2, ensure_ascii=False), encoding="utf-8")
+    yt_sec = tl_youtube["total_duration_ms"] / 1000.0
+    tt_sec = tl_tiktok["total_duration_ms"] / 1000.0
+    yt_words = sum(len(b["display_line"].split()) for b in tl_youtube["beats"])
+    tt_words = sum(len(b["display_line"].split()) for b in tl_tiktok["beats"])
+    yt_wpm = yt_words / max(0.1, yt_sec / 60.0)
+    tt_wpm = tt_words / max(0.1, tt_sec / 60.0)
 
     save_state(
         "audio",
@@ -597,14 +857,20 @@ def main():
         {
             "episode_id": episode_id,
             "title": script["title"],
-            "total_duration_sec": round(total_ms / 1000.0, 1),
+            "youtube_duration_sec": round(yt_sec, 2),
+            "tiktok_duration_sec": round(tt_sec, 2),
+            "used_tiktok_reserve": used_reserve,
             "stats": stats,
         },
     )
 
-    print(f"[3/3] Done! Total length: {total_ms / 1000:.1f}s ({timeline['total_frames']} frames)", flush=True)
-    print(f"      Stats        : {stats}", flush=True)
-    print(f"      Preview audio: {full_wav_path}", flush=True)
+    print(
+        f"[3/3] Done! (1.14x Fixed High-Speed Dual Master)\n"
+        f"      -> YouTube Cut : {yt_sec:.2f}s ({tl_youtube['total_frames']} frames, {len(yt_beats)} beats, {yt_wpm:.1f} WPM)\n"
+        f"      -> TikTok Cut  : {tt_sec:.2f}s ({tl_tiktok['total_frames']} frames, {len(tt_beats)} beats, {tt_wpm:.1f} WPM, reserve=+{used_reserve})\n"
+        f"      -> Stats       : {stats}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

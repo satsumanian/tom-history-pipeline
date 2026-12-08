@@ -1,0 +1,240 @@
+そのままプロジェクトルート（`C:\projects\tom-history-pipeline\HANDOFF.md` 等）に保存し、Google Antigravity のチャットで「`@HANDOFF.md` を読んで仕様と経緯を把握して」と渡せる形式でまとめています。
+
+---
+
+# Project Handoff & Specification: `tom-history-pipeline`
+
+## 1. プロジェクト概要とコアコンセプト
+
+英語圏向け・顔出しなし・毎日1本自動生成を前提とした、**歴史タイムスリップ・コメディ YouTube Shorts 自動制作パイプライン**。
+
+* **ターゲット尺:** **45秒基準・最大60秒以内**（冒頭タイトル1.8秒 ＋ 本編約42〜54秒 ＋ 次回予告1.45秒）
+* **フォーマット:** 1080×1920（9:16 縦型）、30fps、H.264 / AAC
+* **主人公:** **トム（Tom）** — 現代の大学生（シアン色のパーカー・ジーンズ・スニーカー）。タイムマシンは使わず、日常の路地や扉を曲がった拍子に歴史時代へ迷い込む。
+* **演出の基本方針:**
+* **ナレーター廃止:** 発話は「トム」と「現地の歴史NPC（複数人）」の掛け合いのみ。
+* **自然な気づきアーク:** 冒頭は映画のセットやドッキリだと誤解し、具体的な証拠（スマホ圏外・現地の異常な常識・NPCの発言等）を経て初めて「ここは〇〇時代だ！」と気づく。
+* **現代との強烈なギャップ特化:** 「現金のみ」「スマホがない」等の当たり前の事実は禁止し、「ローマの洗濯屋は課税された人尿で洗う」「公衆トイレで1本の海綿棒を共有」など現代人が二度見する史実のみ扱う。
+* **引き算のUI（Lumi式）:** 画面の常時バッジや過剰アイコンを排除し、ここぞの **2〜3箇所だけ背景を暗転して画面中央に大きな事実カード** を表示する。
+* **連続シリーズ構造:** トムは現代へ帰還しない。各話ラストは混乱から逃げ込んだ扉の先で**次回予告の時代**へ迷い込むクリフハンガーで締め、`series_memory.json` で次話へ接続する。
+
+
+
+---
+
+## 2. これまでの開発議事録・意思決定ログ（経緯と地雷対策）
+
+今後の編集で過去の設計へ巻き戻ったり既知の不具合を再発させないための確定事項一覧。
+
+| 領域 | 決定事項・改善経緯 | 理由・再発防止の制約 |
+| --- | --- | --- |
+| **スキーマ設計** | `schemas.py` に `min_length` / `max_length` / `ge` / `le` 等の制約を入れない | Gemini構造化出力（`response_schema`）で複雑な制約を入れると **HTTP 400 エラー**が発生するため。語数・ビート数チェックはすべて決定論的な `linter.py` 側で行う。 |
+| **複数NPC管理** | `EpisodeScript.npc_cast` でキャスト表を1回定義し、各 `Beat` は `npc_id` だけ参照 | ビートごとの設定重複によるトークン増と、同一キャラの声・衣装ブレを防止。人数無制限で拡張可能。 |
+| **テキストモデル** | `gemini-3.5-flash` を優先し、`gemini-3.5-flash-lite` へ自動フォールバック | 1話4〜5回の呼び出しのため無料枠内に収まりつつ、自然な気づき・ユーモアの質を向上。 |
+| **音声エンジン** | ローカル `kokoro_onnx` 単体から **Gemini 3.8 TTS（REST直接呼び出し＋バッチ生成＋DP無音分割）** へ移行 | Kokoroは抑揚がフラットだったため。無料枠はリクエスト回数制限（RPD/RPM）のため、1ビートずつではなく**キャラ別バッチ（最大8ビート/回）＝1話約4〜6リクエスト**に圧縮。SDKのサイレント待機回避のためREST直叩き（timeout=60s）。 |
+| **日次枠上限の挙動** | 上限（429）到達時は Kokoro を混ぜず **終了コード `75` (`EXIT_QUOTA_PAUSED`) でクリーン停止** | 1話の途中でGemini音声とKokoro音声が混ざる品質劣化を防止。完了済みバッチは `output/audio_cache_v2/` に保持し、日次枠リセット（太平洋時間0:05＝日本時間17:05頃）後に途中から自動再開する。 |
+| **管理システム通知** | スマホ版 **Muse** 向け通知は Webhook ではなく **Gmail SMTP → `@muse.ai` メール送信**を採用 | Museアプリ単体には受信Webhook発行機能がないため。Windows日本語PC名による `smtplib` のASCIIエラー対策として `SMTP_SSL(..., local_hostname="localhost")` を必須化。 |
+| **映像・カメラワーク** | 90秒→45〜60秒へ圧縮。6バイオーム×7ロケーション×4時間帯ライティング、12種カメラ、4層パララックス、関節歩行/走行を実装 | 場面転換のワープ感と背景単調さを解消するため、移動つなぎビート（`tracking_walk`）＋新場所到着時の引き全景（`loose_establishing`）＋キャラ1.36倍拡大＋顔面ロックオン計算を導入。 |
+| **字幕・構成の洗練** | 参考動画（もしも図解室Lumi、Extra History、DamiLee）の分析に基づき全面刷新 | 冒頭1.8秒タイトル画面、初登場1.8秒のみの細いNPC引き出し線ラベル、2〜4語チャンクの下部シンプル字幕、2〜3回限定の画面中央暗転インパクトカード、ラスト1.45秒の次回予告暗転カードへ統一。 |
+
+---
+
+## 3. 環境・ディレクトリ構成
+
+* **開発環境:** Windows / Python 3.10（`.venv`）/ Node.js LTS（Remotion v4）
+* **ルートパス:** `C:\projects\tom-history-pipeline`
+
+```text
+tom-history-pipeline/
+├── .env                        # APIキー・モデル・Museメール設定（.gitignore済）
+├── .gitignore                  # .env, output/, models/, video/node_modules/, video/public/
+├── topics.json                 # 時代テーマキュー（5時代登録済み、Wikipediaソース・premise・teaser_seed）
+├── series_memory.json          # 連続性記憶（既出トロペ・前回クリフハンガー・話数管理）
+├── schemas.py                  # Pydanticデータモデル（EpisodeScript, Beat, NpcProfile等）
+├── linter.py                   # 決定論的品質ガード（語数・気づき順序・退屈ネタ排除・カメラ補正）
+├── debate_engine.py            # Step 1: 4エージェント3ラウンド討論＋Linter自動修正
+├── build_audio.py              # Step 2: Gemini 3.8 TTS バッチ生成・DP無音分割・timeline.json出力
+├── render_video.py             # Step 3: 18種プロシージャルSE合成ミックス＋Remotion MP4書き出し
+├── notifier.py                 # 状態保存・クォータリセット計算・Museメール/ローカルJSON報告
+├── run_pipeline.py             # 統合ランナー（途中再開・枠復活待ち・完了報告 ※Step 3統合は次工程）
+├── prompts/
+│   ├── 1_writer.txt            # 脚本家（気づきアーク・ギャップ特化・移動つなぎ・2-3中央カード）
+│   ├── 2_historian.txt         # 歴史考証（Wikipedia照合・当たり前の退屈ネタ指摘）
+│   ├── 3_critic.txt            # バイラル編集者（気づき矛盾・退屈ネタ排除・カメラ緩急）
+│   └── 4_showrunner.txt        # 最終コンパイラ（全制約統合）
+├── output/                     # 生成物（Git管理外）
+│   ├── script.json             # Step 1出力台本
+│   ├── debate_log.md           # 討論・トークン・Lintログ
+│   ├── timeline.json           # Step 2出力タイムライン（フレーム・単語タイミング確定済）
+│   ├── audio/                  # beat_*.wav, preview_full.wav
+│   ├── audio_cache_v2/         # バッチ単位キャッシュ（再実行・再開時のAPI消費ゼロ化）
+│   ├── pipeline_state.json     # 現在の実行ステージと一時停止状態
+│   ├── muse_report.json        # Muse向け最新構造化レポート
+│   ├── muse_report_history.jsonl
+│   └── final.mp4               # Step 3出力動画
+└── video/                      # Remotion プロジェクト
+    ├── package.json
+    ├── tsconfig.json
+    ├── public/                 # render_video.py が timeline.json と audio/mix_full.wav を自動同期
+    └── src/
+        ├── index.ts            # エントリポイント
+        ├── Root.tsx            # timeline.json から total_frames / fps を動的取得する Composition
+        ├── ArtAssets.tsx       # 6バイオーム・7ロケーション・4時間帯照明・パララックス・カウンター
+        ├── Characters.tsx      # トム＆時代別NPC（歩行/走行・まばたき・初登場引き出し線ラベル）
+        ├── DioramaScene.tsx    # キャラ位置制御・12種カメラロックオン・場面転換フェード・場所トースト
+        ├── Captions.tsx        # 冒頭タイトル・中央インパクト事実・チャンク会話字幕・次回予告カード
+        └── TomShort.tsx        # メイン構成コンポーネント
+
+```
+
+---
+
+## 4. モジュール別・詳細仕様
+
+### Step 1: 台本生成エンジン（`debate_engine.py` / `schemas.py` / `linter.py`）
+
+* **モデルチェーン:** `GEMINI_MODEL`（デフォルト `gemini-3.5-flash`）→ `gemini-3.5-flash-lite` へ自動フォールバック。
+* **実行フロー:**
+1. `topics.json`（未使用）と `series_memory.json`（前回予告された `next_teased_topic_id`）から今話テーマと次話予告テーマ（異なるバイオーム優先）を選定。
+2. English Wikipedia API から `wiki_titles` の本文（計最大9,000文字）を取得。
+3. **Round 1 (`1_writer.txt`)** → **Round 2 (`2_historian.txt` & `3_critic.txt`)** → **Round 3 (`4_showrunner.txt`)** → **`linter.py` 検証（エラー時は自動修正パス1回）**。
+4. `--advance` 指定時のみ `topics.json` と `series_memory.json` を本番更新（通常実行はドライラン）。
+
+
+* **主要Enum・スキーマ仕様:**
+* `section`: `hook` → `realization` → `shock_1` → `shock_2` → `outro`
+* `biome` (6種): `classical_stone`, `medieval_europe`, `desert_adobe`, `east_asian_timber`, `industrial_brick`, `frontier_wood`
+* `location` (7種): `street`, `food_stall`, `alleyway`, `plaza_market`, `bathhouse_sanitation`, `cafe_tavern`, `palace_gate`
+* `camera` (12種): `loose_establishing`, `tracking_walk`, `two_shot_medium`, `over_shoulder_tom`, `closeup_tom`, `closeup_npc`, `ecu_tom`, `ecu_npc`, `dolly_in`, `tilt_up_reveal`, `whip_pan`, `shake_panic`
+* `tom_action` / `npc_action` (10種): `walk`, `run`, `approach`, `recoil`, `idle`, `shock`, `check_phone`, `point`, `angry`, `bow_apology`
+* `sfx` (18種): `none`, `warp`, `footsteps`, `bump`, `buzzer`, `chime`, `whoosh`, `tension`, `cash`, `crowd_gasp`, `door_creak`, `record_scratch`, `vine_boom`, `sizzle_cook`, `coin_clink`, `sword_draw`, `whistle_slide`, `alarm_bell`
+* `voice_archetype` (6種): `gruff_male`, `posh_male`, `energetic_male`, `elder_male`, `strict_female`, `warm_female`
+* `visual_style` (6種): `merchant`, `noble`, `guard`, `townsfolk_male`, `townsfolk_female`, `artisan`
+
+
+* **Linterの厳格ルール (`linter.py`):**
+* ビート数: `12〜19`、総語数: `125〜185語`、1ビート上限 `16語`。
+* `realization` セクション必須。`hook` 内でトムが時代名を先走って発言することを禁止。
+* 退屈な当たり前表現（`cash only`, `no credit card`, `no smartphone`, `no electricity`, `used coins` 等）を `history_note` で禁止。
+* `history_note`（中央カード）は **2〜3箇所限定**・14語以内（該当ビートの `pause_after_ms` は `550〜850ms`、通常ビートは `100〜220ms` へ正規化）。
+* ロケーション3種以上、移動つなぎビート（`walk`/`run`/`tracking_walk`）必須、ルーズ系とアップ系カメラ双方の使用必須、同一カメラ3連続禁止。新ロケーション1カット目がアップ系だった場合は自動で `loose_establishing` / `tracking_walk` へ補正。
+
+
+
+### Step 2: 音声合成・クォータ管理・通知（`build_audio.py` / `notifier.py` / `run_pipeline.py`）
+
+* **TTSモデルチェーン:** `gemini-3.8-flash-tts` → `gemini-3.8-flash-lite-tts`（RPD別カウントのため自動リレー）。
+* **ボイス割り当て:** トムは `Puck` 固定。NPCは `voice_archetype` 別のプリビルド音声プールから重複しないよう自動割り当てし、`speech_metadata.style` に `beat.voice_style + npc.accent_hint` を渡す。
+* **バッチ処理＆DP無音分割:**
+* キャラ単位で最大8ビートを1リクエストにまとめ、段落区切り＋「各段落間に1秒ポーズ」を指示。
+* 返却音声（24kHz）に対し、10msフレームRMS無音検出＋文字数比率ベースの動的計画法（DP）でN分割し、元のビート順へ再配置。
+* 字幕用の `display_line` / `word_timings` からは `<gasp>` 等の山括弧音声タグを自動除去。
+
+
+* **尺・タイムライン設計:**
+* 冒頭無音: `1800ms`（タイトル画面表示枠）
+* 中央事実カード付きビートの最大ポーズ: `900ms`（通常 `240ms`）
+* ラスト余韻: `1600ms`（次回予告暗転カード枠）
+
+
+* **クォータ管理＆再開:**
+* 429（日次上限）時はデフォルトで Kokoro へフォールバックせず、`output/pipeline_state.json` に `paused_quota` を保存 → Museへ報告 → **終了コード `75**` で終了（テスト時のみ `--allow-kokoro-fallback` で強制完走可）。
+* `notifier.py` の `get_next_quota_reset()` が `America/Los_Angeles` の翌日 `00:05`（夏時間・冬時間対応）を算出し、`run_pipeline.py --wait-and-resume` または定時実行で未完了バッチから自動再開。
+
+
+
+### Step 3: 2.5D動画描画＆効果音合成（`render_video.py` / `video/src/*`）
+
+* **SE合成 (`render_video.py`):**
+* `numpy` で18種の著作権フリーSEをプロシージャル合成し、`preview_full.wav` と1トラック（`video/public/audio/mix_full.wav`）に統合。
+* 自動付与SE：冒頭タイトル（80ms `whoosh` + 140ms `chime`）、場所変更時（`scene_shift`）、移動ビート（`footsteps`）、中央事実カード出現時（`vine_boom`）。
+
+
+* **背景・照明 (`ArtAssets.tsx`):**
+* 4時間帯（`morning` / `noon` / `sunset` / `night`）で空・太陽/三日月/星・朝ゴッドレイ・建物窓点灯・揺れる炎の街灯/松明・画面全体の環境光オーバーレイを自動制御。屋内（`cafe_tavern`, `bathhouse_sanitation`）の窓からも外の昼夜が見える。
+* `food_stall` と `cafe_tavern` は **背景 → NPC → 手前カウンター（鍋・湯気・レジ）→ トム** の2.5D重なり順で描画。
+* 移動ビート時は遠景（0.18x）・中景建物（0.58x）・地面石畳（1.0x）・最前面柱（1.65x）の4層パララックスとモブ通行人がスクロール。
+
+
+* **キャラクター＆カメラ (`Characters.tsx`, `DioramaScene.tsx`):**
+* トム＆NPCともにスケール `1.36`。まばたき・関節歩行/走行・位置移動（到着時のWalk-in、`approach`、`recoil`）に対応。NPCは時代×役割別の兜・二角帽・ちょんまげ・着物襟・ネメス頭巾等を描き分け。
+* 12種カメラは `focusCamera(px, py, scale, targetX, targetY)` により、アップ・極アップ時でも話者の顔が縦画面中央へ正確にロックオンされる。
+
+
+* **字幕・引き算UI (`Captions.tsx`, `TomShort.tsx`):**
+* `IntroTitleScreen`: 冒頭〜Beat 1開始（約1.8秒）のフルスクリーンタイトル画面。
+* `CenterFactOverlay`: `history_note` がある2〜3ビート限定で背景を暗転し、画面中央に `IN [ERA]` ＋重要語アンダーライン付き大型カードを表示。
+* `CleanDialogueCaption`: Shortsセーフゾーン（`bottom: 365px`, `left: 64px`, `right: 144px`）に2〜4語チャンク分割で表示。強調語は `Anton` 62px、通常語は `Montserrat` 50px、`paintOrder: "stroke fill"` 黒縁取り。
+* `NextEraEndCard`: ラスト1.45秒を暗転し `NEXT ERA` ＋ `next_episode_teaser_line` を表示。
+* NPCラベルは初登場ビート最初の1.8秒のみ細い引き出し線表示。現在地ラベルは場所変更直後の2.0秒のみ左上トースト表示。
+
+
+
+---
+
+## 5. 環境変数（`.env`）と主要コマンド
+
+### `.env` 設定項目
+
+```env
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.5-flash
+GEMINI_TTS_MODEL=gemini-3.8-flash-tts
+GEMINI_TTS_DELAY_SEC=21.0
+MUSE_EMAIL_TO=xxx@muse.ai
+GMAIL_USER=xxx@gmail.com
+GMAIL_APP_PASSWORD=16文字アプリパスワード
+MANAGEMENT_WEBHOOK_URL=
+MANAGEMENT_WEBHOOK_TOKEN=
+
+```
+
+### よく使うコマンド（`C:\projects\tom-history-pipeline`、`.venv` 有効化状態）
+
+```cmd
+# 個別実行（ドライラン：series_memory.json を進めない）
+python debate_engine.py
+python build_audio.py
+python build_audio.py --allow-kokoro-fallback   # TTS日次枠を節約して映像確認だけしたい時
+python render_video.py --studio                 # Remotion Studioでブラウザ確認
+python render_video.py                          # output/final.mp4 書き出し
+
+# 統合ランナー
+python run_pipeline.py --wait-and-resume        # 枠到達時にリセットまで待機して自動再開
+python run_pipeline.py --advance                # 本番運用（series_memory & topics 更新）
+
+```
+
+---
+
+## 6. 今後の残タスク（Step 4：完全自動化）と Antigravity への引き継ぎ事項
+
+### これから実装する予定のタスク（優先順）
+
+1. **`run_pipeline.py` への Step 3 (`render_video.py`) 統合**
+* 現状 `run_pipeline.py` は `debate_engine.py` → `build_audio.py` まで実行して完了報告しているため、`build_audio.py` 成功後に `render_video.py` を呼び出し、`stage` 状態（`script` → `audio` → `render` → `upload`）ごとに途中再開できるように拡張する。
+
+
+2. **Step 4-A: YouTube Data API v3 自動アップロード（`upload_youtube.py` 新規作成）**
+* `output/final.mp4` を **限定公開（`unlisted`）** でアップロードし、タイトル・説明文（`#Shorts`・時代情報）・X投稿用キャプションを付けて Muse へ動画URL付きで完了報告メールを送る（人間がスマホで確認後、公開へ切り替える安全ゲート運用）。
+
+
+3. **Step 4-B: GitHub Actions による毎日自動実行（`.github/workflows/daily_short.yml`）**
+* Gemini無料枠リセット直後の **日本時間 17:15（`cron: '15 8 * * *'`）** に定時実行。
+* `actions/cache` で `output/`（`pipeline_state.json`, `script.json`, `audio_cache_v2/`）を日跨ぎ引き継ぎし、途中で終了コード `75` 停止しても翌日ワークフローが続きから再開できるようにする。
+* 本番完了時のみ `topics.json` と `series_memory.json` をリポジトリへ自動コミット＆プッシュ。
+
+
+4. **（任意・運用安定後）テーマ補充自動化 & 表現バリエーション拡張**
+* `topics.json` の未使用テーマが残り少なくなったら Muse へ警告メールを送る／新時代テーマを補充。
+* 必要に応じてBGM（薄いループ環境音）や新規ロケーション・小道具の追加。
+
+
+
+### Antigravity がコードを編集する際の厳守事項
+
+* **`schemas.py` に数値範囲・文字数・配列長のPydantic制約を追加しないこと**（Gemini API 400エラー再発防止）。すべての長さ・品質検証は `linter.py` に書くこと。
+* **`notifier.py` の `smtplib.SMTP_SSL` から `local_hostname="localhost"` を削除しないこと**（Windows日本語環境でのASCIIエンコードエラー防止）。
+* **`build_audio.py` のデフォルト挙動で Gemini TTS と Kokoro を混在させないこと**（日次上限時は必ず終了コード `75` でクリーン停止）。
+* **Remotion の `TomShort.tsx` / `Captions.tsx` の字幕配置（`bottom: 365px`, `right: 144px`）を下げすぎないこと**（YouTube Shorts UIとの重複防止）。また、常時表示のバッジや過剰なアイコンを増やさないこと。
+* **`.env` や認証トークン（OAuth JSON 等）を絶対に Git へコミットしないこと**（GitHub Actions では Secrets を使用）。

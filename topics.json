@@ -1,69 +1,911 @@
 [
-    {
-        "id": "rome_100ad_streets",
-        "era_label": "Ancient Rome, 100 AD",
-        "biome": "classical_stone",
-        "wiki_titles": [
-            "Ancient Roman cuisine",
-            "Thermopolium",
-            "Roman currency",
-            "Sanitation in ancient Rome"
-        ],
-        "premise": "Modern college student Tom takes a wrong turn down a misty alley looking for cheap street food and accidentally wanders into Ancient Rome (100 AD), thinking it's an intense movie set until he tries to order food, look for a restroom, and bumps into Roman street rules.",
-        "teaser_seed": "getting chased out of a Roman market over a purple toga and a public toilet sponge",
-        "used": false
-    },
-    {
-        "id": "napoleon_paris_1805",
-        "era_label": "Napoleon's Paris, 1805",
-        "biome": "industrial_brick",
-        "wiki_titles": [
-            "First French Empire",
-            "Napoleonic Code",
-            "French Revolutionary calendar",
-            "Cafés of Paris"
-        ],
-        "premise": "Tom accidentally wanders into Napoleon's Paris in 1805, gets baffled by the 10-day Revolutionary calendar and metric transition, orders coffee wrong at a Parisian cafe, and panics when secret police suspect he is a British spy.",
-        "teaser_seed": "stumbling straight into Napoleon's Paris where a 10-day week and secret police await",
-        "used": false
-    },
-    {
-        "id": "edo_1750_samurai",
-        "era_label": "Edo Japan, 1750",
-        "biome": "east_asian_timber",
-        "wiki_titles": [
-            "Edo society",
-            "Japanese street food",
-            "Samurai"
-        ],
-        "premise": "Tom walks through a side street archway and wanders into Edo Japan (1750), accidentally taps a samurai's scabbard on the left side, gets shocked by massive Edo fast-food sushi, and races the night curfew gates.",
-        "teaser_seed": "accidentally bumping a samurai's sword in Edo Japan right before curfew",
-        "used": false
-    },
-    {
-        "id": "egypt_1250bc_thebes",
-        "era_label": "Ancient Egypt, 1250 BC",
-        "biome": "desert_adobe",
-        "wiki_titles": [
-            "Ancient Egyptian cuisine",
-            "Deir el-Medina",
-            "Ancient Egyptian trade"
-        ],
-        "premise": "Tom steps through a dusty museum service door and wanders into Ancient Egypt (1250 BC), realizes nobody uses coins because workers are paid in bread and beer, and accidentally disrespects a sacred cat.",
-        "teaser_seed": "wandering into Ancient Egypt where cash is useless and offending one cat is a crime",
-        "used": false
-    },
-    {
-        "id": "medieval_paris_1350",
-        "era_label": "Medieval Paris, 1350",
-        "biome": "medieval_europe",
-        "wiki_titles": [
-            "Medieval cuisine",
-            "Sumptuary law",
-            "Paris in the Middle Ages"
-        ],
-        "premise": "Tom ducks out of the rain into an old courtyard and wanders into Medieval Paris (1350), gets yelled at for violating medieval clothing laws with his bright hoodie, and discovers why you never walk close to upper-floor windows.",
-        "teaser_seed": "dodging flying chamber pots and illegal-color clothing laws in Medieval Paris",
-        "used": false
-    }
+  {
+    "id": "bir_tawil_unclaimed",
+    "category": "border_anomaly",
+    "region_label": "EGYPT / SUDAN BORDER",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 21.87,
+    "center_lon": 33.74,
+    "default_zoom": 5.8,
+    "primary_countries": [
+      "Egypt",
+      "Sudan"
+    ],
+    "custom_shapes": [
+      {
+        "name": "BIR TAWIL",
+        "style": "danger",
+        "coords": [
+          [
+            33.05,
+            22.0
+          ],
+          [
+            34.12,
+            22.0
+          ],
+          [
+            34.18,
+            21.72
+          ],
+          [
+            33.25,
+            21.72
+          ]
+        ]
+      },
+      {
+        "name": "HALAIB TRIANGLE",
+        "style": "highlight",
+        "coords": [
+          [
+            34.12,
+            22.0
+          ],
+          [
+            36.88,
+            22.0
+          ],
+          [
+            35.65,
+            23.15
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "1899 STRAIGHT LINE",
+        "color": "#38BDF8",
+        "dashed": false,
+        "coords": [
+          [
+            31.5,
+            22.0
+          ],
+          [
+            36.9,
+            22.0
+          ]
+        ]
+      },
+      {
+        "label": "1902 ADMIN LINE",
+        "color": "#FACC15",
+        "dashed": true,
+        "coords": [
+          [
+            33.05,
+            22.0
+          ],
+          [
+            33.25,
+            21.72
+          ],
+          [
+            34.18,
+            21.72
+          ],
+          [
+            34.12,
+            22.0
+          ],
+          [
+            35.65,
+            23.15
+          ],
+          [
+            36.88,
+            22.0
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Bir Tawil is 795 sq mi (~35x the size of Manhattan Island at 22.8 sq mi) of empty sand, while Halaib Triangle is 7,945 sq mi (10x bigger, roughly New Jersey) on the Red Sea.",
+    "wiki_titles": [
+      "Bir Tawil",
+      "Halaib Triangle",
+      "Jeremiah Heaton"
+    ],
+    "media_queries": [
+      "Bir Tawil desert landscape",
+      "Egypt Sudan Bir Tawil Halaib border",
+      "Halaib Triangle Red Sea coast",
+      "Nubian desert Sudan Egypt"
+    ],
+    "hook_angle": "There is ONE patch of free land on Earth that literally NO country wants.",
+    "used": false,
+    "hook_paradox": "There is ONE patch of free land on Earth that literally NO country wants.",
+    "locked_payoff": "Legal catch-22 from two colonial maps (1899 straight line vs 1902 crooked line): claiming little Bir Tawil means giving up all rights to the wealthy, coastal Halaib Triangle right next door (which holds Red Sea ports, fishing towns, and ten times the land).",
+    "human_wildcard": "In 2014, Virginia dad Jeremiah Heaton flew there and planted a blue flag just to crown his seven-year-old daughter a real princess—and neither country tried to stop him."
+  },
+  {
+    "id": "tibet_no_fly_zone",
+    "category": "forbidden_zone",
+    "region_label": "TIBETAN PLATEAU",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 31.8,
+    "center_lon": 88.5,
+    "default_zoom": 4.2,
+    "primary_countries": [
+      "China",
+      "India",
+      "Nepal"
+    ],
+    "custom_shapes": [
+      {
+        "name": "AVOIDANCE ZONE (14,800 FT)",
+        "style": "danger",
+        "coords": [
+          [
+            78.5,
+            35.2
+          ],
+          [
+            99.0,
+            35.0
+          ],
+          [
+            98.2,
+            28.2
+          ],
+          [
+            86.0,
+            27.6
+          ],
+          [
+            78.5,
+            31.5
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "REROUTED FLIGHT PATH",
+        "color": "#FACC15",
+        "dashed": true,
+        "coords": [
+          [
+            77.2,
+            28.6
+          ],
+          [
+            85.3,
+            25.2
+          ],
+          [
+            100.5,
+            24.8
+          ],
+          [
+            116.4,
+            39.9
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Plateau averages 14,800 ft (~2.8 miles high), higher than emergency cabin depressurization drop altitude (10,000 ft), where passengers only have ~20 minutes of oxygen.",
+    "wiki_titles": [
+      "Tibetan Plateau",
+      "Lhasa Gonggar International Airport",
+      "Cabin depressurization",
+      "Himalayas"
+    ],
+    "media_queries": [
+      "Tibetan plateau Himalayas aerial view",
+      "Mount Everest from air cockpit",
+      "Commercial airplane over snow mountains",
+      "Tibetan plateau satellite"
+    ],
+    "hook_angle": "Open any live flight map and you will spot ONE giant hole planes refuse to cross.",
+    "used": false,
+    "hook_paradox": "Open any live flight map and you will spot ONE giant hole planes refuse to cross.",
+    "locked_payoff": "At nearly three miles above sea level, the plateau sits higher than a jet cabin emergency drop altitude (10,000 ft)—meaning if oxygen fails mid-flight, pilots have too little time, fuel, and flat land to dive safely.",
+    "human_wildcard": "Even the few domestic crews trained to land at Lhasa airport navigate deep valley corridors around jagged peaks where steep terrain blocks emergency turnarounds."
+  },
+  {
+    "id": "diomede_time_gap",
+    "category": "border_anomaly",
+    "region_label": "BERING STRAIT",
+    "preferred_theme": "satellite_earth",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 65.78,
+    "center_lon": -168.98,
+    "default_zoom": 5.5,
+    "primary_countries": [
+      "Russia",
+      "United States of America"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [
+      {
+        "label": "INTERNATIONAL DATE LINE",
+        "color": "#EF4444",
+        "dashed": true,
+        "coords": [
+          [
+            -168.97,
+            67.5
+          ],
+          [
+            -168.97,
+            64.0
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Only 2.4 miles (3.8 km) apart—narrower than Manhattan is long—yet Big Diomede (Russia) is 21 hours ahead of Little Diomede (Alaska).",
+    "wiki_titles": [
+      "Diomede Islands",
+      "International Date Line",
+      "Lynne Cox"
+    ],
+    "media_queries": [
+      "Diomede Islands Bering Strait",
+      "Little Diomede Island Alaska",
+      "Bering Strait sea ice",
+      "Big Diomede Island Russia"
+    ],
+    "hook_angle": "Swim three miles across this freezing water and you land twenty-one hours in tomorrow.",
+    "used": false,
+    "hook_paradox": "Swim three miles across this freezing water and you land twenty-one hours in tomorrow.",
+    "locked_payoff": "The International Date Line slices straight between US Little Diomede and Russian Big Diomede, turning a quick boat trip across open water into stepping into another calendar day.",
+    "human_wildcard": "At the height of the Cold War in 1987, American swimmer Lynne Cox braved 38-degree ice water to swim between the islands—and Soviet border guards greeted her on shore with hot tea."
+  },
+  {
+    "id": "svalbard_illegal_to_die",
+    "category": "forbidden_zone",
+    "region_label": "LONGYEARBYEN, ARCTIC",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "arctic_ambient",
+    "center_lat": 78.22,
+    "center_lon": 15.65,
+    "default_zoom": 4.8,
+    "primary_countries": [
+      "Norway"
+    ],
+    "custom_shapes": [
+      {
+        "name": "PERMAFROST ZONE",
+        "style": "danger",
+        "coords": [
+          [
+            11.0,
+            79.8
+          ],
+          [
+            26.0,
+            79.8
+          ],
+          [
+            26.0,
+            76.5
+          ],
+          [
+            11.0,
+            76.5
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [],
+    "comparison_anchor": "Located ~650 miles from the North Pole; bodies buried in 1918 still held live Spanish Flu samples 80 years later because permafrost prevents decomposition.",
+    "wiki_titles": [
+      "Longyearbyen",
+      "Svalbard",
+      "Kirsty Duncan",
+      "1918 Spanish flu"
+    ],
+    "media_queries": [
+      "Longyearbyen Svalbard winter",
+      "Longyearbyen cemetery crosses",
+      "Svalbard Global Seed Vault",
+      "Polar bear warning sign Svalbard"
+    ],
+    "hook_angle": "In the northernmost town on Earth, it is literally against the rules to die.",
+    "used": false,
+    "hook_paradox": "In the northernmost town on Earth, it is literally against the rules to die.",
+    "locked_payoff": "Deep permafrost freezes buried bodies solid instead of letting them decay, locking old germs inside the ice and pushing coffins back toward the surface—so very sick locals must fly south to the mainland.",
+    "human_wildcard": "In 1998, Canadian researcher Kirsty Duncan even led a team to Longyearbyen to exhume the frozen bodies of seven young coal miners buried during the 1918 Spanish Flu pandemic—nearly eighty years after their burial."
+  },
+  {
+    "id": "point_nemo_spacecraft",
+    "category": "forbidden_zone",
+    "region_label": "SOUTH PACIFIC OCEAN",
+    "preferred_theme": "satellite_earth",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": -48.87,
+    "center_lon": -123.39,
+    "default_zoom": 2.4,
+    "primary_countries": [
+      "Chile",
+      "New Zealand"
+    ],
+    "custom_shapes": [
+      {
+        "name": "SPACECRAFT CEMETERY",
+        "style": "danger",
+        "coords": [
+          [
+            -132.0,
+            -44.0
+          ],
+          [
+            -114.0,
+            -44.0
+          ],
+          [
+            -114.0,
+            -54.0
+          ],
+          [
+            -132.0,
+            -54.0
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "1,670 MILES TO LAND",
+        "color": "#38BDF8",
+        "dashed": true,
+        "coords": [
+          [
+            -123.39,
+            -48.87
+          ],
+          [
+            -124.78,
+            -25.07
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "1,670 miles (2,688 km) from the nearest land—roughly New York to Denver—while the International Space Station orbits only 258 miles overhead.",
+    "wiki_titles": [
+      "Pole of inaccessibility",
+      "Spacecraft cemetery",
+      "International Space Station"
+    ],
+    "media_queries": [
+      "Point Nemo Pacific Ocean map",
+      "International Space Station orbit Earth",
+      "Mir space station reentry",
+      "Empty South Pacific Ocean"
+    ],
+    "hook_angle": "Float at this lonely spot in the ocean and the closest humans are in space.",
+    "used": false,
+    "hook_paradox": "Float at this lonely spot in the ocean and the closest humans are in space.",
+    "locked_payoff": "Point Nemo sits 1,670 miles from any coastline in every direction—nearly seven times farther from land than the Space Station orbits overhead at 258 miles—making it the world spacecraft graveyard.",
+    "human_wildcard": "More than 250 dead satellites and stations, including Russia huge Mir station, were steered straight into those empty waves so fiery metal debris would never hit a populated town."
+  },
+  {
+    "id": "darien_gap_road",
+    "category": "geographic_barrier",
+    "region_label": "PANAMA / COLOMBIA",
+    "preferred_theme": "editorial_vox",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 8.1,
+    "center_lon": -77.6,
+    "default_zoom": 5.0,
+    "primary_countries": [
+      "Panama",
+      "Colombia"
+    ],
+    "custom_shapes": [
+      {
+        "name": "66-MILE DARIEN GAP",
+        "style": "danger",
+        "coords": [
+          [
+            -78.4,
+            8.9
+          ],
+          [
+            -76.8,
+            8.9
+          ],
+          [
+            -76.8,
+            7.2
+          ],
+          [
+            -78.4,
+            7.2
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "PAN-AMERICAN HIGHWAY",
+        "color": "#FACC15",
+        "dashed": false,
+        "coords": [
+          [
+            -80.0,
+            9.2
+          ],
+          [
+            -78.1,
+            8.7
+          ]
+        ]
+      },
+      {
+        "label": "SOUTH SECTION",
+        "color": "#FACC15",
+        "dashed": false,
+        "coords": [
+          [
+            -76.8,
+            7.8
+          ],
+          [
+            -74.0,
+            4.6
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "A 19,000-mile highway stretching from Alaska to Argentina stops dead for just 66 miles (roughly the drive from LA to Palm Springs).",
+    "wiki_titles": [
+      "Darién Gap",
+      "Pan-American Highway"
+    ],
+    "media_queries": [
+      "Darien Gap jungle river",
+      "Pan-American Highway end Yaviza",
+      "Darien Gap map Panama Colombia",
+      "Swamp rainforest Darien"
+    ],
+    "hook_angle": "You can drive from Alaska almost to Antarctica, except for ONE deadly sixty-six-mile gap.",
+    "used": false,
+    "hook_paradox": "You can drive from Alaska almost to Antarctica, except for ONE deadly sixty-six-mile gap.",
+    "locked_payoff": "Bottomless mud swamps, flooded rivers, lethal wildlife, and fierce fears of spreading foot-and-mouth cattle disease north stopped nations from ever paving that missing link.",
+    "human_wildcard": "Even rugged British and American off-road teams spent months winching heavy trucks inch by inch through chest-deep swamps just to cross sixty-six miles without a single road."
+  },
+  {
+    "id": "baarle_house_border",
+    "category": "border_anomaly",
+    "region_label": "BELGIUM / NETHERLANDS",
+    "preferred_theme": "editorial_vox",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 51.44,
+    "center_lon": 4.93,
+    "default_zoom": 6.2,
+    "primary_countries": [
+      "Belgium",
+      "Netherlands"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "comparison_anchor": "22 Belgian exclaves and 8 Dutch counter-exclaves squeezed inside one tiny 30-sq-mile town where a white cross line runs right through kitchens and cafes.",
+    "wiki_titles": [
+      "Baarle-Hertog",
+      "Baarle-Nassau"
+    ],
+    "media_queries": [
+      "Baarle Nassau Baarle Hertog border line street",
+      "Baarle Hertog map exclaves",
+      "Border café Baarle",
+      "Baarle house numbers flag"
+    ],
+    "hook_angle": "In this strange town, you can walk into another country without leaving your kitchen.",
+    "used": false,
+    "hook_paradox": "In this strange town, you can walk into another country without leaving your kitchen.",
+    "locked_payoff": "Medieval noble land deals carved twenty-two tiny Belgian pockets inside Dutch territory—and eight Dutch pockets back inside those—leaving white border crosses painted straight through kitchens and stores.",
+    "human_wildcard": "Under the town bizarre front-door rule, residents paid taxes based purely on where their doorway sat—and clever cafes even shifted tables across the room when Dutch curfew forced one side to close."
+  },
+  {
+    "id": "africa_true_size_mercator",
+    "category": "map_illusion",
+    "region_label": "AFRICA vs WORLD MAPS",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": 4.0,
+    "center_lon": 20.0,
+    "default_zoom": 2.6,
+    "primary_countries": [
+      "Egypt",
+      "Nigeria",
+      "South Africa",
+      "Algeria",
+      "Kenya"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "comparison_anchor": "Africa is 11.7 million sq mi—fitting the entire United States (3.8M), China (3.7M), and India (1.27M) inside it with room to spare, while Greenland is 14x smaller than Africa despite looking equal on maps.",
+    "wiki_titles": [
+      "Mercator projection",
+      "Africa",
+      "Gall–Peters projection"
+    ],
+    "media_queries": [
+      "Mercator projection map",
+      "Africa continent satellite view",
+      "Gall Peters vs Mercator",
+      "Antique world map 1569"
+    ],
+    "hook_angle": "Almost every school map tricked you into thinking Greenland is as big as Africa.",
+    "used": false,
+    "hook_paradox": "Almost every school map tricked you into thinking Greenland is as big as Africa.",
+    "locked_payoff": "Sailor maps designed in 1569 by Gerardus Mercator stretch land drastically near the poles just to keep compass bearings straight at sea, shrinking continents near the equator in people minds.",
+    "human_wildcard": "Boston Public Schools actually replaced traditional Mercator classroom maps after educators realized kids grew up picturing Europe and northern countries vastly larger than Africa."
+  },
+  {
+    "id": "pheasant_island_swap",
+    "category": "border_anomaly",
+    "region_label": "FRANCE / SPAIN BORDER",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 43.34,
+    "center_lon": -1.76,
+    "default_zoom": 6.0,
+    "primary_countries": [
+      "France",
+      "Spain"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "comparison_anchor": "Just 650 feet long—about two football fields—yet its official nationality flips every 6 months between Spain and France since 1659.",
+    "wiki_titles": [
+      "Pheasant Island",
+      "Treaty of the Pyrenees"
+    ],
+    "media_queries": [
+      "Pheasant Island Bidasoa river",
+      "Treaty of the Pyrenees painting",
+      "Ile des Faisans monument",
+      "Bidasoa river France Spain"
+    ],
+    "hook_angle": "Twice every single year, this tiny empty island legally switches to a different country.",
+    "used": false,
+    "hook_paradox": "Twice every single year, this tiny empty island legally switches to a different country.",
+    "locked_payoff": "Under the 1659 Treaty of the Pyrenees ending a brutal European war, both kingdoms agreed to share the neutral island for alternating six-month shifts that have rolled nonstop for centuries.",
+    "human_wildcard": "Every February and August, French and Spanish naval commanders still step onto the uninhabited 650-foot strip in formal uniforms just to hand over symbolic command."
+  },
+  {
+    "id": "alaska_russia_sale",
+    "category": "historical_glitch",
+    "region_label": "ALASKA / RUSSIA",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": 63.0,
+    "center_lon": -152.0,
+    "default_zoom": 3.4,
+    "primary_countries": [
+      "United States of America",
+      "Russia"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [
+      {
+        "label": "1867 TRANSFER",
+        "color": "#FACC15",
+        "dashed": true,
+        "coords": [
+          [
+            142.0,
+            58.0
+          ],
+          [
+            -152.0,
+            63.0
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Sold in 1867 for $7.2 million—about 2 cents per acre (~$150 million today)—an area over 2x the size of Texas that later yielded billions in gold and oil.",
+    "wiki_titles": [
+      "Alaska Purchase",
+      "Seward's Folly",
+      "Klondike Gold Rush"
+    ],
+    "media_queries": [
+      "Alaska Purchase check 7.2 million",
+      "Alaska wilderness mountains",
+      "Sitka Alaska 1867 transfer",
+      "Trans-Alaska pipeline oil"
+    ],
+    "hook_angle": "Imagine selling land twice the size of Texas for just two cents an acre.",
+    "used": false,
+    "hook_paradox": "Imagine selling land twice the size of Texas for just two cents an acre.",
+    "locked_payoff": "Broke from the Crimean War and terrified Britain would seize Russian America for free, the Tsar hastily offloaded the frozen wilderness in 1867 for a 7.2 million dollar Treasury check.",
+    "human_wildcard": "US critics mocked the deal as Seward Icebox until tens of thousands of stampeders stormed north for gold—followed by massive oil fields worth trillions."
+  },
+  {
+    "id": "gibraltar_no_bridge",
+    "category": "geographic_barrier",
+    "region_label": "STRAIT OF GIBRALTAR",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 35.98,
+    "center_lon": -5.58,
+    "default_zoom": 6.0,
+    "primary_countries": [
+      "Spain",
+      "Morocco"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [
+      {
+        "label": "ONLY 8.9 MILES WIDE",
+        "color": "#EF4444",
+        "dashed": true,
+        "coords": [
+          [
+            -5.61,
+            36.01
+          ],
+          [
+            -5.5,
+            35.89
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Only 8.9 miles wide (a 20-minute drive on land), yet the seabed plunges 3,000 ft deep (over 2x the Empire State Building) atop an active tectonic fault.",
+    "wiki_titles": [
+      "Strait of Gibraltar",
+      "Strait of Gibraltar crossing",
+      "Atlantropa"
+    ],
+    "media_queries": [
+      "Strait of Gibraltar satellite",
+      "Rock of Gibraltar Africa view",
+      "Cargo ships Strait of Gibraltar",
+      "Gibraltar Spain Morocco map"
+    ],
+    "hook_angle": "Two continents sit just nine miles apart here, yet nobody can build one bridge across.",
+    "used": false,
+    "hook_paradox": "Two continents sit just nine miles apart here, yet nobody can build one bridge across.",
+    "locked_payoff": "Beneath those nine miles of surface water, the seafloor plunges nearly three thousand feet deep right across an active tectonic fault smashing Africa directly into Europe.",
+    "human_wildcard": "Engineers drafted wild fixes from sunken floating tunnels to Atlantropa—a 1920s Nazi-era German architect scheme to dam and drain part of the Mediterranean itself."
+  },
+  {
+    "id": "lesotho_enclave_nation",
+    "category": "border_anomaly",
+    "region_label": "SOUTHERN AFRICA",
+    "preferred_theme": "editorial_vox",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": -29.6,
+    "center_lon": 28.23,
+    "default_zoom": 5.2,
+    "primary_countries": [
+      "Lesotho",
+      "South Africa"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "comparison_anchor": "About the size of Maryland (11,720 sq mi), completely encircled 360 degrees by South Africa, with every square foot sitting above 4,593 ft elevation.",
+    "wiki_titles": [
+      "Lesotho",
+      "Moshoeshoe I",
+      "Thaba Bosiu"
+    ],
+    "media_queries": [
+      "Lesotho mountains landscape",
+      "Thaba Bosiu Lesotho",
+      "Moshoeshoe I Lesotho",
+      "Lesotho snow highlands"
+    ],
+    "hook_angle": "Only three countries on Earth are completely trapped inside a single neighbor borders.",
+    "used": false,
+    "hook_paradox": "Only three countries on Earth are completely trapped inside a single neighbor borders.",
+    "locked_payoff": "Every square foot of Lesotho rises above four thousand five hundred feet into rugged peaks, giving King Moshoeshoe the First natural high ground that stalled stronger armies and forced British treaties.",
+    "human_wildcard": "Defenders held the flat-topped mountain stronghold Thaba Bosiu by rolling boulders down steep cliffs—letting a small highland nation survive while nearby kingdoms got conquered."
+  },
+  {
+    "id": "kaliningrad_russia_enclave",
+    "category": "border_anomaly",
+    "region_label": "BALTIC SEA",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 54.71,
+    "center_lon": 20.51,
+    "default_zoom": 5.0,
+    "primary_countries": [
+      "Russia",
+      "Poland",
+      "Lithuania"
+    ],
+    "custom_shapes": [
+      {
+        "name": "KALININGRAD (RUSSIA)",
+        "style": "danger",
+        "coords": [
+          [
+            19.6,
+            55.3
+          ],
+          [
+            22.9,
+            55.3
+          ],
+          [
+            22.9,
+            54.3
+          ],
+          [
+            19.6,
+            54.3
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "200+ MILES FROM RUSSIA",
+        "color": "#38BDF8",
+        "dashed": true,
+        "coords": [
+          [
+            20.5,
+            54.7
+          ],
+          [
+            28.0,
+            56.2
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Roughly the size of Connecticut (5,800 sq mi), wedged entirely inside NATO and EU borders over 200 miles away from mainland Russia.",
+    "wiki_titles": [
+      "Kaliningrad Oblast",
+      "Königsberg",
+      "Potsdam Conference"
+    ],
+    "media_queries": [
+      "Kaliningrad city Russia",
+      "Baltic Fleet Kaliningrad",
+      "Koenigsberg cathedral Kaliningrad",
+      "Kaliningrad Oblast Baltic Sea"
+    ],
+    "hook_angle": "Trapped deep inside European territory sits ONE heavily armed piece of Russia completely cut off.",
+    "used": false,
+    "hook_paradox": "Trapped deep inside European territory sits ONE heavily armed piece of Russia completely cut off.",
+    "locked_payoff": "After Soviet forces captured German Konigsberg in 1945, Stalin kept the ice-free Baltic port at Potsdam—until the USSR collapsed in 1991 and independent Baltic nations cut off the land link.",
+    "human_wildcard": "Drivers leaving this Baltic pocket to visit Moscow now need special transit documents just to pass across EU soil—while medieval Prussian spires stand beside modern navy docks."
+  },
+  {
+    "id": "brazil_closer_to_canada",
+    "category": "map_illusion",
+    "region_label": "AMERICAS LONGITUDE",
+    "preferred_theme": "satellite_earth",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 12.0,
+    "center_lon": -68.0,
+    "default_zoom": 2.3,
+    "primary_countries": [
+      "Brazil",
+      "Canada",
+      "United States of America"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [
+      {
+        "label": "TO CANADA (~2,650 MI)",
+        "color": "#22C55E",
+        "dashed": false,
+        "coords": [
+          [
+            -60.21,
+            5.27
+          ],
+          [
+            -65.62,
+            43.39
+          ]
+        ]
+      },
+      {
+        "label": "NORTH TO SOUTH BRAZIL (~2,720 MI)",
+        "color": "#EF4444",
+        "dashed": true,
+        "coords": [
+          [
+            -60.21,
+            5.27
+          ],
+          [
+            -53.37,
+            -33.75
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "From northern Brazil (Mount Caburai) to Nova Scotia, Canada is ~2,650 miles—actually shorter than crossing Brazil itself from north to south (~2,720 miles).",
+    "wiki_titles": [
+      "Extreme points of Brazil",
+      "Mount Caburaí",
+      "Point Pelee National Park"
+    ],
+    "media_queries": [
+      "Mount Roraima Brazil northern point",
+      "Point Pelee Canada",
+      "Brazil South America satellite",
+      "Chui southern Brazil"
+    ],
+    "hook_angle": "Believe it or not, this country northern tip sits closer to Canada than its own bottom.",
+    "used": false,
+    "hook_paradox": "Believe it or not, this country northern tip sits closer to Canada than its own bottom.",
+    "locked_payoff": "Our minds picture North and South America stacked straight up and down, when South America swings miles to the east—putting Mount Caburai about 2,650 miles from Nova Scotia versus 2,720 miles across Brazil.",
+    "human_wildcard": "Travelers lose map bets over this constantly until someone pulls a tight piece of string across a real 3D globe and watches Canada come up shorter."
+  },
+  {
+    "id": "snake_island_brazil",
+    "category": "forbidden_zone",
+    "region_label": "SAO PAULO COAST, BRAZIL",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": -24.48,
+    "center_lon": -46.67,
+    "default_zoom": 5.5,
+    "primary_countries": [
+      "Brazil"
+    ],
+    "custom_shapes": [
+      {
+        "name": "STRICT NAVY BAN",
+        "style": "danger",
+        "coords": [
+          [
+            -47.2,
+            -24.1
+          ],
+          [
+            -46.1,
+            -24.1
+          ],
+          [
+            -46.1,
+            -24.9
+          ],
+          [
+            -47.2,
+            -24.9
+          ]
+        ]
+      }
+    ],
+    "custom_lines": [
+      {
+        "label": "21 MILES OFFSHORE",
+        "color": "#EF4444",
+        "dashed": true,
+        "coords": [
+          [
+            -46.9,
+            -24.2
+          ],
+          [
+            -46.67,
+            -24.48
+          ]
+        ]
+      }
+    ],
+    "comparison_anchor": "Only 106 acres (less than 1/8 of Central Park), yet packed with 2,000 to 4,000 critically endangered golden lancehead vipers—trapped when rising seas cut it off 11,000 years ago.",
+    "wiki_titles": [
+      "Ilha da Queimada Grande",
+      "Bothrops insularis"
+    ],
+    "media_queries": [
+      "Ilha da Queimada Grande",
+      "Bothrops insularis snake",
+      "Queimada Grande lighthouse",
+      "Sao Paulo coast Atlantic island"
+    ],
+    "hook_angle": "Twenty-one miles off a sunny beach sits ONE island so deadly humans are banned.",
+    "used": false,
+    "hook_paradox": "Twenty-one miles off a sunny beach sits ONE island so deadly humans are banned.",
+    "locked_payoff": "Rising seas isolated this rocky hilltop eleven thousand years ago, trapping golden lancehead vipers whose venom evolved fast enough to melt tissue just to stop migratory birds before they fly away.",
+    "human_wildcard": "Local tales tell of the last lighthouse keeper and his family fleeing into the night as snakes pushed through open windows—pushing the navy to automate the beacon permanently."
+  }
 ]

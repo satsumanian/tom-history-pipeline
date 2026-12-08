@@ -223,6 +223,14 @@ __marimo__/
 .streamlit/secrets.toml
 
 .env
+.env.*
+!.env.example
+client_secret*.json
+*credentials*.json
+token*.json
+oauth_*.json
 output/
 *.mp4
 models/
+video/node_modules/
+video/public/

@@ -1,0 +1,139 @@
+/**
+ * V3 共通型定義（output/timeline.json と完全同期）
+ */
+
+export type VisualMode =
+    | "globe_zoom"
+    | "map_3d_tilt"
+    | "border_map"
+    | "split_dual_view"
+    | "document_highlight"
+    | "archive_collage"
+    | "scale_compare";
+
+export type TransitionType = "whip_zoom" | "whip_pan" | "split_wipe" | "impact_cut";
+export type CaptionStyle = "lower_focus" | "center_impact";
+
+export interface CustomShape {
+    name: string;
+    style: "danger" | "highlight" | string;
+    coords: [number, number][];
+}
+
+export interface CustomLine {
+    label: string;
+    color: string;
+    dashed: boolean;
+    coords: [number, number][];
+}
+
+export interface TopicGeoMeta {
+    category: string;
+    center_lat: number;
+    center_lon: number;
+    default_zoom: number;
+    primary_countries: string[];
+    custom_shapes: CustomShape[];
+    custom_lines: CustomLine[];
+}
+
+export interface MediaAsset {
+    media_id: string;
+    filename: string;
+    width: number;
+    height: number;
+    title: string;
+    visual_description: string;
+    suggested_caption: string;
+    license: string;
+    artist: string;
+    source_url: string;
+}
+
+export interface MapAction {
+    target_lat: number;
+    target_lon: number;
+    zoom_scale: number;
+    camera_pitch?: number;
+    camera_bearing?: number;
+    highlight_countries: string[];
+    secondary_countries: string[];
+    arc_from_lat: number;
+    arc_from_lon: number;
+    arc_to_lat: number;
+    arc_to_lon: number;
+    show_arc: boolean;
+    pin_label: string;
+    danger_zone_hatch: boolean;
+    custom_region_label: string;
+}
+
+export interface DocumentData {
+    doc_header: string;
+    doc_year: string;
+    quote_before: string;
+    highlighted_phrase: string;
+    quote_after: string;
+    stamp_label: string;
+}
+
+export interface CompareData {
+    compare_type: "none" | "unit_grid" | "area_bars" | "timeline_jump" | "versus_cards" | "big_stat";
+    headline: string;
+    left_label: string;
+    left_value: string;
+    left_ratio: number;
+    right_label: string;
+    right_value: string;
+    right_ratio: number;
+    grid_count?: number;
+    callout_note: string;
+}
+
+export interface WordTiming {
+    word: string;
+    start_ms: number;
+    end_ms: number;
+}
+
+export interface GeoBeat {
+    beat_id: number;
+    section: "hook" | "evidence" | "backstory" | "twist" | "loop_end";
+    visual_mode: VisualMode;
+    transition?: TransitionType;
+    caption_style?: CaptionStyle;
+    bgm_drop?: boolean;
+    line: string;
+    display_line?: string;
+    narration_tone: string;
+    top_banner: string;
+    highlight_words: string[];
+    pause_after_ms: number;
+    sfx: string;
+    map_action: MapAction;
+    archive_media_id: string;
+    archive_caption: string;
+    document?: DocumentData;
+    compare: CompareData;
+    start_ms: number;
+    end_ms: number;
+    start_frame: number;
+    end_frame: number;
+    slot_end_frame: number;
+    word_timings: WordTiming[];
+}
+
+export interface GeoTimelineData {
+    episode_id: string;
+    title: string;
+    hook_badge: string;
+    region_label: string;
+    visual_theme: string;
+    bgm_mood: string;
+    topic_geo_meta: TopicGeoMeta;
+    media_manifest: MediaAsset[];
+    fps: number;
+    total_duration_ms: number;
+    total_frames: number;
+    beats: GeoBeat[];
+}

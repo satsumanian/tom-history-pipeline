@@ -1,127 +1,198 @@
+"""地理・歴史ミステリー Shorts 用データスキーマ定義 (V3 シネマティック演出対応)
+
+注意:
+Gemini の構造化出力 (response_schema) で HTTP 400 エラーが発生するのを防ぐため、
+Pydantic の Field(min_length=..., ge=..., le=...) 等の制約は一切付与しないこと。
+長さ・数値範囲・構成ルールの検証はすべて linter.py 側で決定論的に実施する。
+"""
+
 from typing import Literal
 from pydantic import BaseModel
 
-BiomeType = Literal[
-    "classical_stone",
-    "medieval_europe",
-    "desert_adobe",
-    "east_asian_timber",
-    "industrial_brick",
-    "frontier_wood",
+# 5種のビジュアルテーマ（チャンネル一覧でのテンプレート量産判定回避用）
+VisualTheme = Literal[
+    "tactical_dark",
+    "vintage_parchment",
+    "satellite_earth",
+    "editorial_vox",
+    "cold_alert",
 ]
 
-CameraType = Literal[
-    "wide_drop",
-    "street_follow",
-    "closeup_tom",
-    "closeup_npc",
-    "overhead_map",
-    "split_compare",
-    "dramatic_zoom",
+# 画面を多彩に変化させる6種の表現モード
+VisualMode = Literal[
+    "globe_zoom",
+    "map_3d_tilt",
+    "split_dual_view",
+    "document_highlight",
+    "archive_collage",
+    "scale_compare",
 ]
 
-SpeakerType = Literal["tom", "npc"]
-
-VoiceArchetype = Literal[
-    "gruff_male",
-    "posh_male",
-    "energetic_male",
-    "elder_male",
-    "strict_female",
-    "warm_female",
+# 場面切り替えトランジション種別
+TransitionType = Literal[
+    "whip_zoom",
+    "whip_pan",
+    "split_wipe",
+    "impact_cut",
 ]
 
-VisualStyle = Literal[
-    "merchant",
-    "noble",
-    "guard",
-    "townsfolk_male",
-    "townsfolk_female",
-    "artisan",
+# 字幕スタイル（80% 通常マーカーフォーカス / 20% 画面中央インパクト文字）
+CaptionStyle = Literal[
+    "lower_focus",
+    "center_impact",
 ]
 
-ActionType = Literal[
-    "walk",
-    "idle",
-    "shock",
-    "check_phone",
-    "point",
-    "angry",
-    "bow_apology",
-    "eat",
+# ナレーションの語り口トーン
+NarrationTone = Literal[
+    "intriguing_hook",
+    "analytical_fast",
+    "dramatic_reveal",
+    "wry_twist",
+    "loop_wrap",
 ]
 
+# 5種のドキュメンタリーBGMムード
+BgmMood = Literal[
+    "mystery_pulse",
+    "tense_geopolitics",
+    "cinematic_discovery",
+    "quirky_investigative",
+    "arctic_ambient",
+]
+
+# スタジオ級Foley/シネマティック効果音
 SfxType = Literal[
     "none",
-    "warp",
-    "footsteps",
-    "bump",
-    "buzzer",
-    "chime",
-    "whoosh",
-    "tension",
-    "cash",
-    "crowd_gasp",
+    "sub_boom",
+    "map_whoosh",
+    "shutter_click",
+    "paper_flip",
+    "sonar_ping",
+    "chalk_draw",
+    "data_tick",
+    "alarm_pulse",
+    "vinyl_stop",
+    "marker_swipe",
+    "bass_drop_hit",
 ]
 
-DiagramType = Literal["none", "overhead_map", "dos_and_donts", "price_compare", "fact_badge"]
+CompareType = Literal[
+    "none",
+    "unit_grid",
+    "area_bars",
+    "timeline_jump",
+    "versus_cards",
+    "big_stat",
+]
 
-
-class NpcProfile(BaseModel):
-    npc_id: str
-    role_label: str
-    voice_archetype: VoiceArchetype
-    accent_hint: str
-    visual_style: VisualStyle
+# YouTube凝縮版（約42秒）とTikTok収益化版（62秒超）を1回の生成で切り分けるビート階層
+# - shared: YouTube版・TikTok版の両方に含まれる本編コア（冒頭フック〜核心ペイオフ〜ループ終端）
+# - tiktok_bonus: 核心ペイオフ直後に挿入されるTikTok専用の「さらにヤバい実話・余談チャプター」
+# - tiktok_reserve: 発話が速く62秒にわずかに届かない場合のみ同じ1.14x高速テンポのまま自動追加される予備1カット
+BeatTier = Literal[
+    "shared",
+    "tiktok_bonus",
+    "tiktok_reserve",
+]
 
 
 class CriticIssue(BaseModel):
+    """事実検証・リテンション編集からの修正指摘項目"""
+
     beat_id: int
     issue: str
     fix: str
 
 
 class DebateFeedback(BaseModel):
+    """Round 2 エージェントからの構造化フィードバック"""
+
     score: int
     must_fix: list[CriticIssue]
 
 
-class DiagramPayload(BaseModel):
-    type: DiagramType
-    title: str
+class MapAction(BaseModel):
+    """3D地球儀・3D傾斜ドローン地図のカメラと描画指定"""
+
+    target_lat: float
+    target_lon: float
+    zoom_scale: float
+    camera_pitch: float
+    camera_bearing: float
+    highlight_countries: list[str]
+    secondary_countries: list[str]
+    arc_from_lat: float
+    arc_from_lon: float
+    arc_to_lat: float
+    arc_to_lon: float
+    show_arc: bool
+    pin_label: str
+    danger_zone_hatch: bool
+    custom_region_label: str
+
+
+class DocumentData(BaseModel):
+    """古文書・条約・公式記録の蛍光ペン引き演出用ペイロード"""
+
+    doc_header: str
+    doc_year: str
+    quote_before: str
+    highlighted_phrase: str
+    quote_after: str
+    stamp_label: str
+
+
+class CompareData(BaseModel):
+    """直感的な比較図解・データビジュアル用ペイロード"""
+
+    compare_type: CompareType
+    headline: str
     left_label: str
+    left_value: str
+    left_ratio: float
     right_label: str
-    value_highlight: str
+    right_value: str
+    right_ratio: float
+    grid_count: int
+    callout_note: str
 
 
-class Beat(BaseModel):
+class GeoBeat(BaseModel):
+    """ショート動画の1ビート（約3.2〜4.2秒の高速カット単位）"""
+
     beat_id: int
-    section: Literal["hook", "shock_1", "shock_2", "shock_3", "outro"]
-    speaker: SpeakerType
-    npc_id: str
+    tier: BeatTier
+    section: Literal["hook", "evidence", "backstory", "twist", "loop_end"]
+    visual_mode: VisualMode
+    transition: TransitionType
+    caption_style: CaptionStyle
+    bgm_drop: bool
     line: str
-    voice_style: str
-    history_note: str
+    narration_tone: NarrationTone
+    top_banner: str
     highlight_words: list[str]
     pause_after_ms: int
-    camera: CameraType
-    tom_action: ActionType
-    npc_action: ActionType
     sfx: SfxType
-    diagram: DiagramPayload
+    map_action: MapAction
+    archive_media_id: str
+    archive_caption: str
+    document: DocumentData
+    compare: CompareData
     fact_source_note: str
 
 
-class EpisodeScript(BaseModel):
+class GeoEpisodeScript(BaseModel):
+    """1話分の地図ミステリー台本・演出マスターデータ"""
+
     episode_id: str
     title: str
-    era_label: str
-    biome: BiomeType
-    time_of_day: Literal["morning", "noon", "sunset", "night"]
-    weather: Literal["clear", "rain", "dust", "sakura", "fog"]
-    entry_transition: str
-    used_tropes: list[str]
-    next_episode_teaser_line: str
-    npc_cast: list[NpcProfile]
-    beats: list[Beat]
+    hook_badge: str
+    region_label: str
+    visual_theme: VisualTheme
+    bgm_mood: BgmMood
+    hook_candidates: list[str]
+    loop_bridge_check: str
+    used_angles: list[str]
+    beats: list[GeoBeat]
+    youtube_description: str
     x_post_caption: str

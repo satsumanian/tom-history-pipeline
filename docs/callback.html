@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok OAuth Callback — GeoMystery Studio</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1020; color: #e8ecf8; margin: 0; padding: 64px 20px; text-align: center; }
+    .box { max-width: 560px; margin: 0 auto; background: #141c33; border: 1px solid #27345b; border-radius: 16px; padding: 32px; }
+    .btn { display: inline-block; margin-top: 16px; padding: 12px 22px; background: #fe2c55; color: #fff; font-weight: 700; border-radius: 10px; text-decoration: none; }
+    code { display: block; margin-top: 16px; padding: 12px; background: #090d1a; border-radius: 8px; word-break: break-all; font-size: 12px; color: #8ec5ff; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Completing TikTok Sign-In...</h2>
+    <p>Redirecting back to your local GeoMystery Studio Publisher (<code>http://localhost:8080</code>).</p>
+    <a id="localBtn" class="btn" href="http://localhost:8080">Continue to GeoMystery Studio</a>
+    <code id="urlBox"></code>
+  </div>
+  <script>
+    (function () {
+      var qs = window.location.search || "";
+      var target = "http://localhost:8080/oauth/callback" + qs;
+      document.getElementById("localBtn").href = target;
+      document.getElementById("urlBox").textContent = window.location.href;
+      if (qs.indexOf("code=") !== -1 || qs.indexOf("error=") !== -1) {
+        setTimeout(function () {
+          window.location.replace(target);
+        }, 250);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — GeoMystery Studio</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1020; color: #e8ecf8; margin: 0; padding: 48px 20px; line-height: 1.7; }
+    .wrap { max-width: 780px; margin: 0 auto; background: #141c33; border: 1px solid #27345b; border-radius: 16px; padding: 36px; }
+    h1, h2 { color: #ffffff; }
+    a { color: #6eb5ff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Privacy Policy</h1>
+    <p><strong>Effective Date:</strong> December 2026</p>
+    <p>GeoMystery Studio ("we", "our", or "the Application") respects your privacy and is committed to protecting creator credentials and account data.</p>
+
+    <h2>1. Information We Access</h2>
+    <p>When you authorize GeoMystery Studio via TikTok Login Kit or Google OAuth 2.0, we access only the minimum scopes required to operate:</p>
+    <ul>
+      <li><strong>Basic Creator Profile (<code>user.info.basic</code>):</strong> Display name, handle, avatar, and posting settings retrieved from TikTok's Creator Info API so you can confirm which account is active before publishing.</li>
+      <li><strong>Video Publishing Scopes (<code>video.upload</code>, <code>video.publish</code>, <code>youtube.upload</code>):</strong> Used strictly to upload and publish original video files initiated or scheduled by the authorized creator.</li>
+    </ul>
+
+    <h2>2. Storage &amp; Security of Credentials</h2>
+    <p>OAuth access tokens and refresh tokens are stored strictly inside the creator's private local environment (<code>.env</code>) and encrypted GitHub Actions Secrets owned exclusively by the creator. We do not sell, share, rent, or transmit user data or tokens to any external third party.</p>
+
+    <h2>3. Data Retention &amp; Deletion</h2>
+    <p>Creators can delete all stored OAuth tokens at any time by clearing their local <code>.env</code> file or GitHub Repository Secrets, and can immediately revoke third-party access inside TikTok Settings &rarr; Security and Permissions &rarr; Apps and Services permissions.</p>
+
+    <p><a href="./index.html">&larr; Back to GeoMystery Studio</a></p>
+  </div>
+</body>
+</html>
