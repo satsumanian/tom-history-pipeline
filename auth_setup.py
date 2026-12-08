@@ -72,9 +72,10 @@ def find_client_secret_file(explicit_path: str | None) -> Path | None:
     return candidates[0] if candidates else None
 
 
-def run_google_oauth(client_secret_arg: str | None, youtube_only: bool) -> None:
+def run_google_oauth(client_secret_arg: str | None, with_drive: bool) -> None:
     """ブラウザを開いてGoogle OAuth同意画面を実行し、Refresh Tokenを取得・保存する"""
-    scopes = GOOGLE_SCOPES_YT_ONLY if youtube_only else GOOGLE_SCOPES_FULL
+    # ブランドアカウントのYouTubeチャンネルは drive.file との同時要求がGoogle仕様で不可のため、デフォルトは youtube.upload のみ
+    scopes = GOOGLE_SCOPES_FULL if with_drive else GOOGLE_SCOPES_YT_ONLY
     secret_file = find_client_secret_file(client_secret_arg)
 
     if secret_file:
@@ -215,7 +216,8 @@ def run_tiktok_oauth(redirect_uri: str) -> None:
 def main():
     parser = argparse.ArgumentParser(description="YouTube / Google Drive / TikTok 初回OAuthトークン取得ツール")
     parser.add_argument("--client-secret", type=str, default=None, help="Google OAuth client_secret.json のパス")
-    parser.add_argument("--youtube-only", action="store_true", help="Google Drive スコープを含めず YouTube のみ認証する")
+    parser.add_argument("--with-drive", action="store_true", help="個人チャンネル等でGoogle Drive保存も同時認証したい場合のみ指定")
+    parser.add_argument("--youtube-only", action="store_true", help="（後方互換用・現在はデフォルトでYouTubeのみ認証）")
     parser.add_argument("--tiktok", action="store_true", help="TikTok Content Posting API (PKCE対応) の初回認証を行う")
     parser.add_argument(
         "--tiktok-redirect-uri",
@@ -228,7 +230,7 @@ def main():
     if args.tiktok:
         run_tiktok_oauth(args.tiktok_redirect_uri)
     else:
-        run_google_oauth(args.client_secret, args.youtube_only)
+        run_google_oauth(args.client_secret, with_drive=args.with_drive and not args.youtube_only)
 
 
 if __name__ == "__main__":

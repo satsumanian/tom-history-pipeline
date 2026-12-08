@@ -652,8 +652,13 @@ class TikTokPortalHandler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(length).decode("utf-8"))
 
         file_size = vid.stat().st_size
-        chunk_size = min(file_size, 32 * 1024 * 1024)
-        total_chunks = max(1, (file_size + chunk_size - 1) // chunk_size)
+        # TikTok FILE_UPLOAD 仕様: 64MB以下は1チャンク一括、64MB超は floor(file_size / chunk_size) で最終チャンクに端数を合算する
+        if file_size <= 64 * 1024 * 1024:
+            chunk_size = file_size
+            total_chunks = 1
+        else:
+            chunk_size = 32 * 1024 * 1024
+            total_chunks = max(1, file_size // chunk_size)
 
         post_info = {
             "title": payload.get("title", "")[:2200],
@@ -694,10 +699,13 @@ class TikTokPortalHandler(BaseHTTPRequestHandler):
             publish_id = body["data"].get("publish_id", "")
 
             with open(vid, "rb") as f:
+                offset = 0
                 for idx in range(total_chunks):
-                    chunk = f.read(chunk_size)
-                    start_b = idx * chunk_size
-                    end_b = start_b + len(chunk) - 1
+                    read_len = (file_size - offset) if idx == total_chunks - 1 else chunk_size
+                    chunk = f.read(read_len)
+                    start_b = offset
+                    end_b = offset + len(chunk) - 1
+                    offset += len(chunk)
                     up = requests.put(
                         upload_url,
                         headers={
