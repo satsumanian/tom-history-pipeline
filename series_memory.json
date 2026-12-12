@@ -1,0 +1,16 @@
+{
+  "episode_count": 1,
+  "completed_episodes": [
+    {
+      "ep": 1,
+      "id": "bir_tawil_unclaimed",
+      "category": "border_anomaly",
+      "visual_theme": "tactical_dark",
+      "bgm_mood": "mystery_pulse",
+      "used_angles": [
+        "colonial_double_map_paradox",
+        "micronation_princess_stunt"
+      ]
+    }
+  ]
+}
