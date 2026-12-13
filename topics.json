@@ -201,7 +201,7 @@
       "Tibetan plateau satellite"
     ],
     "hook_angle": "Open any live flight map and you will spot ONE giant hole planes refuse to cross.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Open any live flight map and you will spot ONE giant hole planes refuse to cross.",
     "locked_payoff": "At nearly three miles above sea level, the plateau sits higher than a jet cabin emergency drop altitude (10,000 ft)—meaning if oxygen fails mid-flight, pilots have too little time, fuel, and flat land to dive safely.",
     "human_wildcard": "Even the few domestic crews trained to land at Lhasa airport navigate deep valley corridors around jagged peaks where steep terrain blocks emergency turnarounds."

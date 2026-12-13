@@ -1,5 +1,5 @@
 {
-  "episode_count": 1,
+  "episode_count": 2,
   "completed_episodes": [
     {
       "ep": 1,
@@ -10,6 +10,17 @@
       "used_angles": [
         "colonial_double_map_paradox",
         "micronation_princess_stunt"
+      ]
+    },
+    {
+      "ep": 2,
+      "id": "tibet_no_fly_zone",
+      "category": "forbidden_zone",
+      "visual_theme": "cold_alert",
+      "bgm_mood": "tense_geopolitics",
+      "used_angles": [
+        "decompression_oxygen_trap_altitude",
+        "lhasa_gonggar_valley_corridor_approach"
       ]
     }
   ]
