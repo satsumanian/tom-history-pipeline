@@ -464,7 +464,7 @@
       "Swamp rainforest Darien"
     ],
     "hook_angle": "You can drive from Alaska almost to Antarctica, except for ONE deadly sixty-six-mile gap.",
-    "used": false,
+    "used": true,
     "hook_paradox": "You can drive from Alaska almost to Antarctica, except for ONE deadly sixty-six-mile gap.",
     "locked_payoff": "Bottomless mud swamps, flooded rivers, lethal wildlife, and fierce fears of spreading foot-and-mouth cattle disease north stopped nations from ever paving that missing link.",
     "human_wildcard": "Even rugged British and American off-road teams spent months winching heavy trucks inch by inch through chest-deep swamps just to cross sixty-six miles without a single road."

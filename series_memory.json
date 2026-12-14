@@ -1,5 +1,5 @@
 {
-  "episode_count": 2,
+  "episode_count": 3,
   "completed_episodes": [
     {
       "ep": 1,
@@ -21,6 +21,17 @@
       "used_angles": [
         "decompression_oxygen_trap_altitude",
         "lhasa_gonggar_valley_corridor_approach"
+      ]
+    },
+    {
+      "ep": 3,
+      "id": "darien_gap_road",
+      "category": "geographic_barrier",
+      "visual_theme": "editorial_vox",
+      "bgm_mood": "tense_geopolitics",
+      "used_angles": [
+        "pan_american_highway_interruption",
+        "jungle_ecosystem_defense"
       ]
     }
   ]
