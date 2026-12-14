@@ -122,7 +122,7 @@ jobs:
       - name: Run 4-Stage Dual-Cut Pipeline & Schedule for US Prime Time
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
           GEMINI_TTS_DELAY_SEC: "21.0"
           MUSE_EMAIL_TO: ${{ secrets.MUSE_EMAIL_TO }}
@@ -200,7 +200,8 @@ jobs:
             output/muse_report.json
             output/publish_receipt.json
 
-      - name: Commit updated topics.json & series_memory.json
+      - name: Commit updated topics.json, series_memory.json & encrypted TikTok token
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -208,12 +209,15 @@ jobs:
           if [ -f series_memory.json ]; then
             git add series_memory.json
           fi
+          if [ -f tiktok_token_state.enc ]; then
+            git add tiktok_token_state.enc
+          fi
           if ! git diff --cached --quiet; then
-            git commit -m "chore(episode): advance series memory and topic queue [skip ci]"
+            git commit -m "chore(episode): advance series memory and persist state [skip ci]"
             git pull --rebase --autostash origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           else
-            echo "No changes to topics.json or series_memory.json."
+            echo "No repository state changes to commit."
           fi
 
   # ============================================================================
@@ -238,7 +242,7 @@ jobs:
 
       - name: Install lightweight HTTP/Auth dependencies only
         run: |
-          pip install requests python-dotenv google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client tzdata
+          pip install requests python-dotenv cryptography google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client tzdata
 
       - name: Restore queued TikTok MP4 & state from cache
         uses: actions/cache/restore@v4
@@ -278,10 +282,13 @@ jobs:
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
         run: |
           BEFORE_HASH=""
-          if [ -f output/pending_tiktok_publish.json ]; then
-            BEFORE_HASH=$(sha256sum output/pending_tiktok_publish.json | awk '{print $1}')
-          fi
+          for f in output/pending_tiktok_publish.json output/tiktok_token_state.json tiktok_token_state.enc; do
+            if [ -f "$f" ]; then
+              BEFORE_HASH="${BEFORE_HASH}:$(sha256sum "$f" | awk '{print $1}')"
+            fi
+          done
 
+          set +e
           if [ "${{ inputs.run_action }}" = "cancel_queued_tiktok" ]; then
             python publish_episode.py --cancel-scheduled-tiktok
           elif [ "${{ inputs.run_action }}" = "flush_tiktok_now" ]; then
@@ -289,16 +296,35 @@ jobs:
           else
             python publish_episode.py --flush-scheduled-tiktok
           fi
+          PY_EXIT=$?
+          set -e
 
           AFTER_HASH=""
-          if [ -f output/pending_tiktok_publish.json ]; then
-            AFTER_HASH=$(sha256sum output/pending_tiktok_publish.json | awk '{print $1}')
-          fi
+          for f in output/pending_tiktok_publish.json output/tiktok_token_state.json tiktok_token_state.enc; do
+            if [ -f "$f" ]; then
+              AFTER_HASH="${AFTER_HASH}:$(sha256sum "$f" | awk '{print $1}')"
+            fi
+          done
 
           if [ "$BEFORE_HASH" != "$AFTER_HASH" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          exit $PY_EXIT
+
+      - name: Persist rotated encrypted TikTok token to repository
+        if: always()
+        run: |
+          if [ -f tiktok_token_state.enc ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add tiktok_token_state.enc
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(auth): persist rotated encrypted TikTok token [skip ci]"
+              git pull --rebase --autostash origin "${{ github.ref_name }}"
+              git push origin "HEAD:${{ github.ref_name }}"
+            fi
           fi
 
       - name: Persist updated TikTok queue & rotated token state when changed

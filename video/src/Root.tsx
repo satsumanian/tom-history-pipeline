@@ -1,5 +1,6 @@
 import React from "react";
-import { CalculateMetadataFunction, Composition, staticFile } from "remotion";
+import { CalculateMetadataFunction, Composition, Still, staticFile } from "remotion";
+import { YouTubeBannerClean, YouTubeBannerTitle, YouTubeIcon } from "./BrandAssets";
 import { EMPTY_TIMELINE, GeoShort, GeoShortProps } from "./GeoShort";
 import { GeoTimelineData } from "./types";
 
@@ -30,15 +31,39 @@ const calculateMetadata: CalculateMetadataFunction<GeoShortProps> = async () => 
 
 export const RemotionRoot: React.FC = () => {
     return (
-        <Composition
-            id="GeoShort"
-            component={GeoShort}
-            durationInFrames={1200}
-            fps={30}
-            width={1080}
-            height={1920}
-            defaultProps={{ timeline: EMPTY_TIMELINE }}
-            calculateMetadata={calculateMetadata}
-        />
+        <>
+            <Composition
+                id="GeoShort"
+                component={GeoShort}
+                durationInFrames={1200}
+                fps={30}
+                width={1080}
+                height={1920}
+                defaultProps={{ timeline: EMPTY_TIMELINE }}
+                calculateMetadata={calculateMetadata}
+            />
+            <Still
+                id="YouTubeIcon"
+                component={YouTubeIcon}
+                width={1024}
+                height={1024}
+            />
+            <Still
+                id="YouTubeBannerClean"
+                component={YouTubeBannerClean}
+                width={2560}
+                height={1440}
+            />
+            <Still
+                id="YouTubeBannerTitle"
+                component={YouTubeBannerTitle}
+                width={2560}
+                height={1440}
+                defaultProps={{
+                    headline: "HIDDEN BORDERS",
+                    subline: "UNTOLD MYSTERIES ON THE WORLD MAP",
+                }}
+            />
+        </>
     );
 };

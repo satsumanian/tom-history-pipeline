@@ -30,6 +30,12 @@ from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
 from notifier import JST, save_state, send_management_report
+from tiktok_token_store import (
+    ENC_TOKEN_PATH,
+    TikTokAuthExpiredError,
+    exchange_refresh_token,
+    load_encrypted_tiktok_token,
+)
 
 load_dotenv()
 
@@ -57,10 +63,16 @@ def has_google_credentials() -> bool:
 
 def has_tiktok_official_credentials() -> bool:
     """TikTok Content Posting API v2 認証情報が設定されているか判定する"""
-    has_refresh = bool(os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()) or TIKTOK_TOKEN_STATE_PATH.exists()
-    return bool(os.environ.get("TIKTOK_CLIENT_KEY", "").strip()) and bool(
-        os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
-    ) and has_refresh
+    has_refresh = (
+        bool(os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip())
+        or TIKTOK_TOKEN_STATE_PATH.exists()
+        or ENC_TOKEN_PATH.exists()
+    )
+    return (
+        bool(os.environ.get("TIKTOK_CLIENT_KEY", "").strip())
+        and bool(os.environ.get("TIKTOK_CLIENT_SECRET", "").strip())
+        and has_refresh
+    )
 
 
 def has_upload_post_credentials() -> bool:
@@ -328,62 +340,15 @@ def upload_to_gdrive(creds: Credentials, mp4_path: Path, remote_filename: str) -
         return {"status": "failed", "reason": str(e)}
 
 
-def _load_tiktok_refresh_token() -> str:
-    """ローテーション保存された最新の TikTok refresh_token を優先取得する"""
-    if TIKTOK_TOKEN_STATE_PATH.exists():
-        try:
-            saved = json.loads(TIKTOK_TOKEN_STATE_PATH.read_text(encoding="utf-8")).get("refresh_token", "").strip()
-            if saved:
-                return saved
-        except Exception:
-            pass
-    return os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
-
-
-def _save_tiktok_refresh_token(new_token: str) -> None:
-    """TikTok OAuth が新しい refresh_token を返した際にキャッシュへ永続化する"""
-    if not new_token:
-        return
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    TIKTOK_TOKEN_STATE_PATH.write_text(
-        json.dumps(
-            {
-                "refresh_token": new_token,
-                "updated_at_utc": datetime.now(timezone.utc).isoformat(),
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-
-
 def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
     """TikTok Official Content Posting API v2 で完全自動公開 (PUBLIC_TO_EVERYONE) または Inbox 通知送信を行う"""
     client_key = os.environ["TIKTOK_CLIENT_KEY"].strip()
     client_secret = os.environ["TIKTOK_CLIENT_SECRET"].strip()
-    refresh_token = _load_tiktok_refresh_token()
     post_mode = os.environ.get("TIKTOK_POST_MODE", "auto_direct").strip().lower()
     desired_privacy = os.environ.get("TIKTOK_PRIVACY_LEVEL", "PUBLIC_TO_EVERYONE").strip().upper()
 
-    tok_res = requests.post(
-        "https://open.tiktokapis.com/v2/oauth/token/",
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        data={
-            "client_key": client_key,
-            "client_secret": client_secret,
-            "grant_type": "refresh_token",
-            "refresh_token": refresh_token,
-        },
-        timeout=30,
-    )
-    tok_res.raise_for_status()
-    tok_data = tok_res.json()
-    access_token = tok_data.get("access_token")
-    if not access_token:
-        raise RuntimeError(f"TikTok access_token 更新失敗: {tok_data}")
-
-    if tok_data.get("refresh_token"):
-        _save_tiktok_refresh_token(tok_data["refresh_token"])
+    # 単発ローテーション対応の暗号化ストア経由で access_token を取得＆新 refresh_token を即時保存
+    access_token = exchange_refresh_token(client_key, client_secret)
 
     auth_headers = {
         "Authorization": f"Bearer {access_token}",
@@ -472,6 +437,30 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
         flush=True,
     )
     init_res = requests.post(init_url, headers=auth_headers, json=init_payload, timeout=30)
+    if effective_mode == "direct" and (
+        init_res.status_code != 200 or "upload_url" not in init_res.json().get("data", {})
+    ):
+        # 審査未完了や非公開制限等で Direct Post が拒否された場合、即座に Inbox（アプリ通知下書き）へフォールバック
+        print(
+            f"  [TikTok Fallback] Direct Post が拒否されたため ({init_res.status_code})、スマホ通知 (Inbox) 送信へ自動切替します...",
+            flush=True,
+        )
+        effective_mode = "inbox"
+        fallback_note = "Direct Post 権限審査中または制限のため TikTokアプリ通知（下書きInbox）へ自動転送しました"
+        init_res = requests.post(
+            "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+            headers=auth_headers,
+            json={
+                "source_info": {
+                    "source": "FILE_UPLOAD",
+                    "video_size": file_size,
+                    "chunk_size": chunk_size,
+                    "total_chunk_count": total_chunks,
+                }
+            },
+            timeout=30,
+        )
+
     init_res.raise_for_status()
     init_body = init_res.json()
     init_json = init_body.get("data", {})
@@ -592,8 +581,21 @@ def flush_scheduled_tiktok(force_now: bool = False) -> int:
         return 0
 
     job = json.loads(PENDING_TIKTOK_PATH.read_text(encoding="utf-8"))
-    if job.get("status") != "queued":
-        print(f"[TikTok Queue] ジョブ状態が `{job.get('status')}` のためスキップします。", flush=True)
+    st = job.get("status")
+    if st == "failed_auth" and not force_now:
+        # トークン再認証 (.enc 更新) が行われていれば自動的に再試行対象へ復帰させる
+        ck = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
+        cs = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
+        _, enc_updated = load_encrypted_tiktok_token(ck, cs)
+        if enc_updated and enc_updated > job.get("failed_at_utc", "9"):
+            print("[TikTok Queue] 新しい暗号化トークンを検知したため、保留ジョブを自動再開します！", flush=True)
+            st = "queued"
+        else:
+            print("[TikTok Queue] トークン再認証待ち (`failed_auth`) のため重複エラー送信を抑止してスキップします。", flush=True)
+            return 0
+
+    if st not in ("queued", "failed_auth"):
+        print(f"[TikTok Queue] ジョブ状態が `{st}` のためスキップします。", flush=True)
         return 0
 
     sched_utc_str = job["publish_at_utc"]
@@ -631,6 +633,24 @@ def flush_scheduled_tiktok(force_now: bool = False) -> int:
                 f"({job.get('publish_at_display')}) に自動送信しました（mode={res.get('mode')}, privacy={res.get('privacy_level')}）。"
             ),
             data={"episode_id": job["episode_id"], "tiktok": res},
+        )
+        return 0
+    except TikTokAuthExpiredError as e:
+        # 恒久的なトークン失効時はステータスを failed_auth に更新し、毎時の無限エラーメール連投を防止する
+        job["status"] = "failed_auth"
+        job["failed_at_utc"] = now_utc.isoformat()
+        job["last_error"] = str(e)
+        PENDING_TIKTOK_PATH.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"[TikTok Auth Expired] {e}", flush=True)
+        send_management_report(
+            event="tiktok_reauth_required",
+            title=f"TikTok トークン再認証が必要です: {job['title']}",
+            message=(
+                f"TikTok のリフレッシュトークンが失効（または Sandbox/Production キー不一致）のため自動投稿を一時保留しました。\n"
+                f"手元のPCで `python tiktok_audit_portal.py` を1回実行してログイン承認し、生成される `tiktok_token_state.enc` を "
+                f"`git push` すると次回から自動復旧・半永久的に自動更新されます。\n詳細: {e}"
+            ),
+            data={"episode_id": job["episode_id"], "error": str(e)},
         )
         return 0
     except Exception as e:

@@ -196,12 +196,8 @@ def run_tiktok_oauth(redirect_uri: str) -> None:
             "TIKTOK_DEFER_TO_US_PRIME": "true",
         }
     )
-    # ローカルキャッシュにも最新トークンを初期保存
-    out_dir = ROOT / "output"
-    out_dir.mkdir(exist_ok=True)
-    (out_dir / "tiktok_token_state.json").write_text(
-        json.dumps({"refresh_token": refresh_token}, indent=2), encoding="utf-8"
-    )
+    from tiktok_token_store import save_rotated_tiktok_token
+    save_rotated_tiktok_token(client_key, client_secret, refresh_token)
 
     print("\n============================================================")
     print("TikTok OAuth 認証完了！ .env に自動保存しました。")

@@ -24,19 +24,21 @@ from schemas import DebateFeedback, GeoEpisodeScript
 
 load_dotenv()
 
-API_KEY = os.environ.get("GEMINI_API_KEY")
+API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip().strip('"').strip("'")
 if not API_KEY:
     raise RuntimeError("GEMINI_API_KEY is missing in .env")
 
-PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
+PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 MODEL_CHAIN = [PRIMARY_MODEL]
 for fallback_m in (
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-3-flash-preview",
-    "gemini-2.5-flash",
 ):
     if fallback_m not in MODEL_CHAIN:
         MODEL_CHAIN.append(fallback_m)
@@ -44,11 +46,11 @@ for fallback_m in (
 ACTIVE_MODEL = MODEL_CHAIN[0]
 EXHAUSTED_MODELS: set[str] = set()
 
-# 20ビートJSON＋hook_candidates生成で途中504にならないよう120秒確保し、SDK内部リトライを抑えて即座に別モデルへ切り替える
+# 20ビートJSON生成時の思考トークン肥大化による504を防ぐため180秒確保し、SDK内部リトライを抑えて即座に別モデルへ切り替える
 client = genai.Client(
     api_key=API_KEY,
     http_options=types.HttpOptions(
-        timeout=120000,
+        timeout=180000,
         retry_options=types.HttpRetryOptions(attempts=1),
     ),
 )
@@ -152,25 +154,40 @@ def fetch_wikipedia_notes(titles: list[str], max_chars: int = 15000) -> str:
 
 
 def call_structured(system_prompt: str, user_content: str, schema_cls, temperature: float = 0.7):
+    """構造化JSON出力を呼び出す（思考トークン上限1024＋一時RPM制限と日次枯渇の分離＋8モデル巡回フォールバック）"""
     global ACTIVE_MODEL
     last_err = None
 
-    # 短時間の503負荷スパイクを別モデル巡回＋短待機で回避（google-genai内部リトライと合わせて過剰待機を防ぐ）
     for wave in range(3):
         for model_name in MODEL_CHAIN:
             if model_name in EXHAUSTED_MODELS:
                 continue
             try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=user_content,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        response_mime_type="application/json",
-                        response_schema=schema_cls,
-                        temperature=temperature,
-                    ),
-                )
+                cfg_kwargs = {
+                    "system_instruction": system_prompt,
+                    "response_mime_type": "application/json",
+                    "response_schema": schema_cls,
+                    "temperature": temperature,
+                    "thinking_config": types.ThinkingConfig(thinking_budget=1024),
+                }
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=user_content,
+                        config=types.GenerateContentConfig(**cfg_kwargs),
+                    )
+                except Exception as inner_e:
+                    # thinking_config 非対応モデルの場合は思考設定を外して即座に再実行
+                    if "thinking" in str(inner_e).lower() and "400" in str(inner_e):
+                        cfg_kwargs.pop("thinking_config", None)
+                        response = client.models.generate_content(
+                            model=model_name,
+                            contents=user_content,
+                            config=types.GenerateContentConfig(**cfg_kwargs),
+                        )
+                    else:
+                        raise
+
                 ACTIVE_MODEL = model_name
                 usage = getattr(response, "usage_metadata", None)
                 tokens = {
@@ -181,18 +198,27 @@ def call_structured(system_prompt: str, user_content: str, schema_cls, temperatu
             except Exception as e:
                 last_err = e
                 err_s = str(e)
-                if any(code in err_s for code in ("429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")):
-                    print(f"      [Model Switch] `{model_name}` が利用不可/上限のため次モデルへ切替ます...", flush=True)
+                if any(code in err_s for code in ("404", "NOT_FOUND")):
+                    print(f"      [Model Skip] `{model_name}` が未対応のため除外して次モデルへ切替ます...", flush=True)
                     EXHAUSTED_MODELS.add(model_name)
                     continue
-                if any(code in err_s for code in ("500", "503", "504", "UNAVAILABLE", "overloaded", "DEADLINE_EXCEEDED")):
-                    print(f"      [Retry/Switch] `{model_name}` 一時混雑のため次候補へ切替ます...", flush=True)
-                    time.sleep(1)
+                if any(code in err_s for code in ("429", "RESOURCE_EXHAUSTED")):
+                    if "PerDay" in err_s or "per_day" in err_s.lower():
+                        print(f"      [Daily Quota] `{model_name}` の日次枠到達のため次モデルへ切替ます...", flush=True)
+                        EXHAUSTED_MODELS.add(model_name)
+                    else:
+                        # 1分あたりRPM制限の場合はモデルを永久除外せず、次ラウンドでも再利用できるようにする
+                        print(f"      [RPM Switch] `{model_name}` の分間制限のため4秒待機して次候補へ切替ます...", flush=True)
+                        time.sleep(4)
+                    continue
+                if any(code in err_s for code in ("500", "502", "503", "504", "UNAVAILABLE", "overloaded", "DEADLINE_EXCEEDED")):
+                    print(f"      [Retry/Switch] `{model_name}` 一時混雑/タイムアウトのため次候補へ切替ます...", flush=True)
+                    time.sleep(2)
                     continue
                 raise
         if wave < 2:
-            print("      [Wait] 全モデル混雑のため8秒待機後に再試行します...", flush=True)
-            time.sleep(8)
+            print("      [Wait] 全モデル混雑のため10秒待機後に再試行します...", flush=True)
+            time.sleep(10)
 
     raise last_err if last_err else RuntimeError("All Gemini text models exhausted or unavailable.")
 
@@ -311,13 +337,20 @@ def main():
     showrunner_input = (
         f"TOPIC DATA:\n{topic_data_str}\n"
         f"AVAILABLE VERIFIED MEDIA:\n{media_context}\n\n"
-        f"SOURCE NOTES:\n{source_notes}\n\n"
+        f"SOURCE NOTES (SUMMARY):\n{source_notes[:6500]}\n\n"
         f"ORIGINAL DRAFT:\n{draft_compact}\n\n"
         f"FACT AUDITOR MUST-FIX:\n{fact_fb.model_dump_json()}\n\n"
         f"RETENTION EDITOR MUST-FIX:\n{critic_fb.model_dump_json()}"
     )
-    final_script, u4 = call_structured(load_prompt("4_showrunner.txt"), showrunner_input, GeoEpisodeScript, temperature=0.4)
-    add_usage(u4)
+    try:
+        final_script, u4 = call_structured(load_prompt("4_showrunner.txt"), showrunner_input, GeoEpisodeScript, temperature=0.4)
+        add_usage(u4)
+    except Exception as e:
+        print(
+            f"      [Fallback] Round 3 がAPI混雑でタイムアウトしたため ({str(e)[:90]})、Round 1 の完成ドラフトをベースにLinter補正へ進みます。",
+            flush=True,
+        )
+        final_script = draft
 
     # 座標・ID・テーマの整合性最終保証
     final_script.episode_id = current_topic["id"]

@@ -34,6 +34,7 @@ import requests
 from dotenv import load_dotenv
 
 from auth_setup import upsert_env_vars
+from tiktok_token_store import save_rotated_tiktok_token
 
 load_dotenv()
 
@@ -594,13 +595,11 @@ class TikTokPortalHandler(BaseHTTPRequestHandler):
                             "TIKTOK_DEFER_TO_US_PRIME": "true",
                         }
                     )
-                    OUTPUT_DIR.mkdir(exist_ok=True)
-                    (OUTPUT_DIR / "tiktok_token_state.json").write_text(
-                        json.dumps({"refresh_token": SESSION["refresh_token"]}, indent=2), encoding="utf-8"
-                    )
+                    save_rotated_tiktok_token(client_key, client_secret, SESSION["refresh_token"])
                     print("\n============================================================", flush=True)
-                    print("[TikTok OAuth 保存完了] .env に TIKTOK_REFRESH_TOKEN を自動保存しました！", flush=True)
-                    print(f"GitHub Secrets 用 TIKTOK_REFRESH_TOKEN = {SESSION['refresh_token']}", flush=True)
+                    print("[TikTok OAuth 保存完了] .env と暗号化ストア (tiktok_token_state.enc) を更新しました！", flush=True)
+                    print("GitHub へ `git add tiktok_token_state.enc && git commit && git push` するだけでクラウド側も自動連携されます。", flush=True)
+                    print(f"（任意）GitHub Secrets 用 TIKTOK_REFRESH_TOKEN = {SESSION['refresh_token']}", flush=True)
                     print("============================================================\n", flush=True)
             except Exception as e:
                 SESSION["last_error"] = str(e)
