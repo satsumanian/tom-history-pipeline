@@ -1,5 +1,5 @@
 {
-  "episode_count": 3,
+  "episode_count": 4,
   "completed_episodes": [
     {
       "ep": 1,
@@ -32,6 +32,17 @@
       "used_angles": [
         "pan_american_highway_interruption",
         "jungle_ecosystem_defense"
+      ]
+    },
+    {
+      "ep": 4,
+      "id": "diomede_time_gap",
+      "category": "border_anomaly",
+      "visual_theme": "satellite_earth",
+      "bgm_mood": "mystery_pulse",
+      "used_angles": [
+        "date_line_strait_split",
+        "cold_war_swimmer_encounter"
       ]
     }
   ]

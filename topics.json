@@ -250,7 +250,7 @@
       "Big Diomede Island Russia"
     ],
     "hook_angle": "Swim three miles across this freezing water and you land twenty-one hours in tomorrow.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Swim three miles across this freezing water and you land twenty-one hours in tomorrow.",
     "locked_payoff": "The International Date Line slices straight between US Little Diomede and Russian Big Diomede, turning a quick boat trip across open water into stepping into another calendar day.",
     "human_wildcard": "At the height of the Cold War in 1987, American swimmer Lynne Cox braved 38-degree ice water to swim between the islands—and Soviet border guards greeted her on shore with hot tea."
