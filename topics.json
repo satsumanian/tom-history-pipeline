@@ -306,7 +306,7 @@
       "Polar bear warning sign Svalbard"
     ],
     "hook_angle": "In the northernmost town on Earth, it is literally against the rules to die.",
-    "used": false,
+    "used": true,
     "hook_paradox": "In the northernmost town on Earth, it is literally against the rules to die.",
     "locked_payoff": "Deep permafrost freezes buried bodies solid instead of letting them decay, locking old germs inside the ice and pushing coffins back toward the surface—so very sick locals must fly south to the mainland.",
     "human_wildcard": "In 1998, Canadian researcher Kirsty Duncan even led a team to Longyearbyen to exhume the frozen bodies of seven young coal miners buried during the 1918 Spanish Flu pandemic—nearly eighty years after their burial."

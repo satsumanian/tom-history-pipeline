@@ -1,5 +1,5 @@
 {
-  "episode_count": 4,
+  "episode_count": 5,
   "completed_episodes": [
     {
       "ep": 1,
@@ -43,6 +43,17 @@
       "used_angles": [
         "date_line_strait_split",
         "cold_war_swimmer_encounter"
+      ]
+    },
+    {
+      "ep": 5,
+      "id": "svalbard_illegal_to_die",
+      "category": "forbidden_zone",
+      "visual_theme": "cold_alert",
+      "bgm_mood": "arctic_ambient",
+      "used_angles": [
+        "permafrost_preservation_hazard",
+        "spanish_flu_exhumation_expedition"
       ]
     }
   ]
