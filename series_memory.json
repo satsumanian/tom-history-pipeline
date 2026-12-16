@@ -1,5 +1,5 @@
 {
-  "episode_count": 5,
+  "episode_count": 6,
   "completed_episodes": [
     {
       "ep": 1,
@@ -54,6 +54,17 @@
       "used_angles": [
         "permafrost_preservation_hazard",
         "spanish_flu_exhumation_expedition"
+      ]
+    },
+    {
+      "ep": 6,
+      "id": "africa_true_size_mercator",
+      "category": "map_illusion",
+      "visual_theme": "vintage_parchment",
+      "bgm_mood": "cinematic_discovery",
+      "used_angles": [
+        "mercator_polar_stretching",
+        "boston_schools_map_switch"
       ]
     }
   ]

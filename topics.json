@@ -532,7 +532,7 @@
       "Antique world map 1569"
     ],
     "hook_angle": "Almost every school map tricked you into thinking Greenland is as big as Africa.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Almost every school map tricked you into thinking Greenland is as big as Africa.",
     "locked_payoff": "Sailor maps designed in 1569 by Gerardus Mercator stretch land drastically near the poles just to keep compass bearings straight at sea, shrinking continents near the equator in people minds.",
     "human_wildcard": "Boston Public Schools actually replaced traditional Mercator classroom maps after educators realized kids grew up picturing Europe and northern countries vastly larger than Africa."
