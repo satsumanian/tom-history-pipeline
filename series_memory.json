@@ -1,5 +1,5 @@
 {
-  "episode_count": 6,
+  "episode_count": 7,
   "completed_episodes": [
     {
       "ep": 1,
@@ -65,6 +65,20 @@
       "used_angles": [
         "mercator_polar_stretching",
         "boston_schools_map_switch"
+      ]
+    },
+    {
+      "ep": 7,
+      "id": "baarle_house_border",
+      "category": "border_anomaly",
+      "visual_theme": "editorial_vox",
+      "bgm_mood": "quirky_investigative",
+      "used_angles": [
+        "medieval_treaty_land_swaps",
+        "counter_exclave_puzzles",
+        "front_door_nationality_rule",
+        "wartime_refugee_island",
+        "pandemic_border_curfew"
       ]
     }
   ]

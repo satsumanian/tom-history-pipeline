@@ -496,7 +496,7 @@
       "Baarle house numbers flag"
     ],
     "hook_angle": "In this strange town, you can walk into another country without leaving your kitchen.",
-    "used": false,
+    "used": true,
     "hook_paradox": "In this strange town, you can walk into another country without leaving your kitchen.",
     "locked_payoff": "Medieval noble land deals carved twenty-two tiny Belgian pockets inside Dutch territory—and eight Dutch pockets back inside those—leaving white border crosses painted straight through kitchens and stores.",
     "human_wildcard": "Under the town bizarre front-door rule, residents paid taxes based purely on where their doorway sat—and clever cafes even shifted tables across the room when Dutch curfew forced one side to close."
