@@ -1,5 +1,5 @@
 {
-  "episode_count": 7,
+  "episode_count": 8,
   "completed_episodes": [
     {
       "ep": 1,
@@ -79,6 +79,20 @@
         "front_door_nationality_rule",
         "wartime_refugee_island",
         "pandemic_border_curfew"
+      ]
+    },
+    {
+      "ep": 8,
+      "id": "point_nemo_spacecraft",
+      "category": "forbidden_zone",
+      "visual_theme": "satellite_earth",
+      "bgm_mood": "cinematic_discovery",
+      "used_angles": [
+        "globe_zoom",
+        "scale_compare",
+        "map_3d_tilt",
+        "archive_collage",
+        "split_dual_view"
       ]
     }
   ]

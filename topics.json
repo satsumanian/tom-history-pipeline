@@ -378,7 +378,7 @@
       "Empty South Pacific Ocean"
     ],
     "hook_angle": "Float at this lonely spot in the ocean and the closest humans are in space.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Float at this lonely spot in the ocean and the closest humans are in space.",
     "locked_payoff": "Point Nemo sits 1,670 miles from any coastline in every direction—nearly seven times farther from land than the Space Station orbits overhead at 258 miles—making it the world spacecraft graveyard.",
     "human_wildcard": "More than 250 dead satellites and stations, including Russia huge Mir station, were steered straight into those empty waves so fiery metal debris would never hit a populated town."
