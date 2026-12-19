@@ -1,5 +1,5 @@
 {
-  "episode_count": 8,
+  "episode_count": 9,
   "completed_episodes": [
     {
       "ep": 1,
@@ -93,6 +93,18 @@
         "map_3d_tilt",
         "archive_collage",
         "split_dual_view"
+      ]
+    },
+    {
+      "ep": 9,
+      "id": "alaska_russia_sale",
+      "category": "historical_glitch",
+      "visual_theme": "vintage_parchment",
+      "bgm_mood": "cinematic_discovery",
+      "used_angles": [
+        "tsar_sale_panic",
+        "seward_icebox_mockery",
+        "klondike_gold_rush"
       ]
     }
   ]
