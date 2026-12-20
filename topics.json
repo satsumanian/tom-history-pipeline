@@ -662,7 +662,7 @@
       "Gibraltar Spain Morocco map"
     ],
     "hook_angle": "Two continents sit just nine miles apart here, yet nobody can build one bridge across.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Two continents sit just nine miles apart here, yet nobody can build one bridge across.",
     "locked_payoff": "Beneath those nine miles of surface water, the seafloor plunges nearly three thousand feet deep right across an active tectonic fault smashing Africa directly into Europe.",
     "human_wildcard": "Engineers drafted wild fixes from sunken floating tunnels to Atlantropa—a 1920s Nazi-era German architect scheme to dam and drain part of the Mediterranean itself."

@@ -1,5 +1,5 @@
 {
-  "episode_count": 9,
+  "episode_count": 10,
   "completed_episodes": [
     {
       "ep": 1,
@@ -105,6 +105,18 @@
         "tsar_sale_panic",
         "seward_icebox_mockery",
         "klondike_gold_rush"
+      ]
+    },
+    {
+      "ep": 10,
+      "id": "gibraltar_no_bridge",
+      "category": "geographic_barrier",
+      "visual_theme": "tactical_dark",
+      "bgm_mood": "tense_geopolitics",
+      "used_angles": [
+        "tectonic_fault_barrier",
+        "atlantropa_mega_dam",
+        "seafloor_depth_abyss"
       ]
     }
   ]
