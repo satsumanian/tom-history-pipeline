@@ -1,5 +1,5 @@
 {
-  "episode_count": 10,
+  "episode_count": 11,
   "completed_episodes": [
     {
       "ep": 1,
@@ -117,6 +117,18 @@
         "tectonic_fault_barrier",
         "atlantropa_mega_dam",
         "seafloor_depth_abyss"
+      ]
+    },
+    {
+      "ep": 11,
+      "id": "lesotho_enclave_nation",
+      "category": "border_anomaly",
+      "visual_theme": "editorial_vox",
+      "bgm_mood": "mystery_pulse",
+      "used_angles": [
+        "enclave_surrounded_geography",
+        "high_altitude_defense",
+        "thaba_bosiu_boulder_tactics"
       ]
     }
   ]
