@@ -1,5 +1,5 @@
 {
-  "episode_count": 11,
+  "episode_count": 12,
   "completed_episodes": [
     {
       "ep": 1,
@@ -129,6 +129,19 @@
         "enclave_surrounded_geography",
         "high_altitude_defense",
         "thaba_bosiu_boulder_tactics"
+      ]
+    },
+    {
+      "ep": 12,
+      "id": "brazil_closer_to_canada",
+      "category": "map_illusion",
+      "visual_theme": "satellite_earth",
+      "bgm_mood": "quirky_investigative",
+      "used_angles": [
+        "monte_caburai_latitude",
+        "nova_scotia_distance",
+        "mercator_projection_illusion",
+        "globe_string_test"
       ]
     }
   ]
