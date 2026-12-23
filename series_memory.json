@@ -1,5 +1,5 @@
 {
-  "episode_count": 12,
+  "episode_count": 13,
   "completed_episodes": [
     {
       "ep": 1,
@@ -142,6 +142,19 @@
         "nova_scotia_distance",
         "mercator_projection_illusion",
         "globe_string_test"
+      ]
+    },
+    {
+      "ep": 13,
+      "id": "snake_island_brazil",
+      "category": "forbidden_zone",
+      "visual_theme": "cold_alert",
+      "bgm_mood": "tense_geopolitics",
+      "used_angles": [
+        "island_isolation_geography",
+        "venom_evolution_birds",
+        "lighthouse_keeper_tragedy",
+        "naval_exclusion_zone"
       ]
     }
   ]

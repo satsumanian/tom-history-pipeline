@@ -903,9 +903,66 @@
       "Sao Paulo coast Atlantic island"
     ],
     "hook_angle": "Twenty-one miles off a sunny beach sits ONE island so deadly humans are banned.",
-    "used": false,
+    "used": true,
     "hook_paradox": "Twenty-one miles off a sunny beach sits ONE island so deadly humans are banned.",
     "locked_payoff": "Rising seas isolated this rocky hilltop eleven thousand years ago, trapping golden lancehead vipers whose venom evolved fast enough to melt tissue just to stop migratory birds before they fly away.",
     "human_wildcard": "Local tales tell of the last lighthouse keeper and his family fleeing into the night as snakes pushed through open windows—pushing the navy to automate the beacon permanently."
+  },
+  {
+    "id": "derbyshire_county_anomaly",
+    "category": "border_anomaly",
+    "region_label": "CROMFORD CANAL, ENGLAND",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 53.1167,
+    "center_lon": -1.55,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United Kingdom"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Cromford Canal"
+    ],
+    "media_queries": [
+      "Cromford canal historical map",
+      "Derbyshire county border anomaly"
+    ],
+    "hook_paradox": "Why was a historic canal built entirely inside one county to avoid another?",
+    "comparison_anchor": "about the length of twenty football fields end-to-end",
+    "locked_payoff": "Industrial rivalry and local taxation disputes forced engineers to bend property lines precisely around stubborn estate owners.",
+    "human_wildcard": "Workers had to carve aqueducts through solid rock face by hand just to keep the water flowing inside legal boundaries.",
+    "debate_seed": "Were historical property laws a genius protection of rights or just pure bureaucracy?",
+    "used": false
+  },
+  {
+    "id": "cougar_creek_point_roberts",
+    "category": "isolated_settlement",
+    "region_label": "NORTHWEST ANGLE, MINNESOTA",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "arctic_ambient",
+    "center_lat": 49.3717,
+    "center_lon": -95.155,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States",
+      "Canada"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Northwest Angle"
+    ],
+    "media_queries": [
+      "Northwest Angle Minnesota map",
+      "US exclave Canada border"
+    ],
+    "hook_paradox": "Why must you call the police on a videophone when entering this part of America?",
+    "comparison_anchor": "larger than the entire city of Washington D.C.",
+    "locked_payoff": "Benjamin Franklin and treaty negotiators used an inaccurate 18th-century map, accidentally cutting off this slice of Minnesota from the rest of the US.",
+    "human_wildcard": "Isolated locals installed a remote touchscreen video kiosk at the border crossing just to report back to US customs agents.",
+    "debate_seed": "Should the US government build a bridge across the lake to connect it directly?",
+    "used": false
   }
 ]
