@@ -17,5 +17,5 @@ Strict Production Specs:
    - `visual_theme`: ONLY from `"wallstreet_noir"`, `"legal_ivory"`, `"ledger_slate"`, `"vault_crimson"`.
    - `bgm_mood`: ONLY from `"boardroom_tension"`, `"corporate_pulse"`, `"courtroom_dossier"`.
    - Use at least 5 distinct `visual_mode` types from `"archive_collage"`, `"financial_chart"`, `"document_highlight"`, `"scale_compare"`, `"split_dual_view"`, `"map_3d_tilt"` inside `shared` beats (MUST include at least 2 `"financial_chart"` or `"document_highlight"` beats!) with ZERO back-to-back repeats.
-   - Fill `chart` completely on every `"financial_chart"` beat (`points`: 6-8 floats 0-100, `headline`, `start_value`, `peak_value`, `end_value`, `callout_tag`).
+   - Fill `chart` completely on every `"financial_chart"` beat (`points`: 6-8 floats 0-100, `headline`, `start_value`, `peak_value`, `end_value`, `callout_tag`). Assign a UNIQUE context-matched `visual_variant` + short `visual_subtext` to EVERY beat (Beat 1 uses `full_bleed_callout`; NEVER repeat the same document/photo/chart style twice in one video!) and mix across all 10 `transition` types.
    - Grade 6-7 everyday English, digits for all dollars/years (`$700,000`, `1996`), NO banned cliches/CTAs, strong power-word `highlight_words` only, strict `archive_media_id` matching `AVAILABLE VERIFIED MEDIA`.

@@ -41,12 +41,18 @@ VisualMode = Literal[
     "telemetry_blueprint",
 ]
 
-# 場面切り替えトランジション種別
+# 場面切り替えトランジション種別（V6: 10種シネマティック・トランジション）
 TransitionType = Literal[
     "whip_zoom",
     "whip_pan",
     "split_wipe",
     "impact_cut",
+    "shutter_blink",
+    "glitch_rgb",
+    "paper_slide_tear",
+    "iris_circle_wipe",
+    "film_burn_flash",
+    "vertical_elevator",
 ]
 
 # 字幕スタイル（通常マーカーフォーカス / クライマックス中央インパクト文字）
@@ -82,7 +88,7 @@ BgmMood = Literal[
     "deep_frontier",
 ]
 
-# スタジオ級Foley/シネマティック効果音
+# スタジオ級Foley/シネマティック効果音（V6: 18種）
 SfxType = Literal[
     "none",
     "sub_boom",
@@ -96,6 +102,12 @@ SfxType = Literal[
     "vinyl_stop",
     "marker_swipe",
     "bass_drop_hit",
+    "sms_pop",
+    "error_buzz",
+    "flap_click",
+    "redact_rip",
+    "gavel_slam",
+    "glitch_zap",
 ]
 
 CompareType = Literal[
@@ -237,6 +249,8 @@ class GeoBeat(BaseModel):
     tier: BeatTier
     section: BeatSection
     visual_mode: VisualMode
+    visual_variant: str
+    visual_subtext: str
     transition: TransitionType
     caption_style: CaptionStyle
     bgm_drop: bool

@@ -38,6 +38,12 @@ SFX_GAIN = {
     "marker_swipe": 0.30,
     "type_tick": 0.24,
     "bass_drop_hit": 0.46,
+    "sms_pop": 0.30,
+    "error_buzz": 0.30,
+    "flap_click": 0.28,
+    "redact_rip": 0.34,
+    "gavel_slam": 0.40,
+    "glitch_zap": 0.28,
 }
 
 
@@ -188,8 +194,42 @@ def prepare_assets(
             }.get(mode, "data_tick")
             overlay_sfx(fallback_sfx, st, gain_mult=0.85)
 
-        # 3. 画面内アニメーションと完全同期するサブビートFoley音
-        if mode == "document_highlight":
+        # 3. 画面内アニメーションと完全同期するサブビートFoley音（V6 全57バリアント対応）
+        variant = (beat.get("visual_variant") or "").strip().lower()
+        if trans == "glitch_rgb":
+            overlay_sfx("glitch_zap", st, gain_mult=0.72)
+        elif trans == "paper_slide_tear":
+            overlay_sfx("redact_rip", st, gain_mult=0.58)
+        elif trans == "shutter_blink":
+            overlay_sfx("shutter_click", st, gain_mult=0.68)
+
+        if variant == "cia_redacted":
+            overlay_sfx("redact_rip", st + 320, gain_mult=0.95)
+            overlay_sfx("gavel_slam", st + 640, gain_mult=0.68)
+        elif variant in ("smartphone_sms", "leaked_email"):
+            overlay_sfx("sms_pop", st + 220, gain_mult=0.90)
+            if dur > 1700:
+                overlay_sfx("sms_pop", st + int(dur * 0.44), gain_mult=0.75)
+        elif variant in ("terminal_error_log", "unit_mismatch_wires", "checklist_fail_stamp"):
+            overlay_sfx("type_tick", st + 140, gain_mult=0.80)
+            overlay_sfx("error_buzz", st + min(720, int(dur * 0.42)), gain_mult=0.88)
+        elif variant == "court_verdict_card":
+            overlay_sfx("gavel_slam", st + 560, gain_mult=0.92)
+        elif variant in ("vault_counter_flip", "cash_stack_tower", "waterfall_cost_bars", "domino_cause_chain"):
+            overlay_sfx("flap_click", st + 180, gain_mult=0.92)
+        elif variant in ("crt_tv_broadcast", "breaking_news_tv"):
+            overlay_sfx("glitch_zap", st + 120, gain_mult=0.78)
+            overlay_sfx("alarm_pulse", st + 420, gain_mult=0.55)
+        elif variant in ("torn_magazine_cutout", "sticky_note_board", "newspaper_frontpage"):
+            overlay_sfx("redact_rip", st + 160, gain_mult=0.72)
+            overlay_sfx("marker_swipe", st + 360, gain_mult=0.80)
+        elif variant == "search_bar_reveal":
+            overlay_sfx("type_tick", st + 120, gain_mult=0.88)
+            overlay_sfx("data_tick", st + 440, gain_mult=0.82)
+        elif variant == "bank_check":
+            overlay_sfx("paper_flip", st + 120, gain_mult=0.80)
+            overlay_sfx("chalk_draw", st + 380, gain_mult=0.85)
+        elif mode == "document_highlight":
             overlay_sfx("marker_swipe", st + 340, gain_mult=0.95)
         elif mode == "financial_chart":
             for step_ms in (140, 270, 410):
@@ -208,7 +248,9 @@ def prepare_assets(
             overlay_sfx("shutter_click", st + 150, gain_mult=0.78)
         elif mode == "scale_compare":
             cmp_type = (beat.get("compare") or {}).get("compare_type", "")
-            if cmp_type in ("unit_grid", "big_stat", "area_bars"):
+            if variant == "kinetic_big_punch":
+                overlay_sfx("sub_boom", st + 90, gain_mult=0.65)
+            elif cmp_type in ("unit_grid", "big_stat", "area_bars"):
                 for step_ms in (180, 310, 440):
                     overlay_sfx("data_tick", st + step_ms, gain_mult=0.72)
             elif cmp_type == "versus_cards":

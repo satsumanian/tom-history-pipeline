@@ -508,6 +508,83 @@ def _generate_sfx(sfx_name: str) -> np.ndarray:
         mono = np.minimum(1.0, t / 0.003) * (sub * 0.9 + crack)
         out = _apply_reverb(_pan_stereo(mono, 0.0), wet=0.26)[: int(SR * 1.15)]
 
+    elif sfx_name == "sms_pop":
+        # スマホSMS／社内メール受信のクリーンな2音チャイム
+        dur = 0.28
+        n = int(SR * dur)
+        t = np.linspace(0.0, dur, n, dtype=np.float64)
+        n1 = np.sin(2 * np.pi * 880.0 * t) * np.exp(-26.0 * t) * np.minimum(1.0, t / 0.004)
+        t2 = np.maximum(0.0, t - 0.068)
+        n2 = np.sin(2 * np.pi * 1318.5 * t2) * np.exp(-20.0 * t2) * (t >= 0.068) * np.minimum(1.0, t2 / 0.004)
+        mono = (n1 * 0.65 + n2 * 0.82) * 0.6
+        out = _apply_reverb(_pan_stereo(mono, 0.14), wet=0.18)[: int(SR * 0.42)]
+
+    elif sfx_name == "error_buzz":
+        # ターミナルエラー・チェックリスト失敗用の鋭いデジタル2連ブザー
+        dur = 0.34
+        n = int(SR * dur)
+        t = np.linspace(0.0, dur, n, dtype=np.float64)
+        p1 = np.exp(-24.0 * np.abs(t - 0.05))
+        p2 = np.exp(-22.0 * np.abs(t - 0.17))
+        sq = np.tanh(3.2 * (np.sin(2 * np.pi * 165.0 * t) + 0.55 * np.sin(2 * np.pi * 247.0 * t)))
+        mono = _butter_lowpass(sq, 1400.0) * (p1 + 0.9 * p2) * 0.52
+        out = _apply_reverb(_pan_stereo(mono, 0.0), wet=0.15)[: int(SR * 0.46)]
+
+    elif sfx_name == "flap_click":
+        # パタパタ数字掲示板・札束積み上げ用の高速5連メカニカルクリック
+        dur = 0.30
+        n = int(SR * dur)
+        out_mono = np.zeros(n, dtype=np.float64)
+        rng = np.random.default_rng(141)
+        hit_n = int(SR * 0.022)
+        t_h = np.linspace(0.0, 0.022, hit_n, dtype=np.float64)
+        for idx_hit, offset_s in enumerate((0.0, 0.048, 0.096, 0.146, 0.205)):
+            i0 = int(offset_s * SR)
+            snap = _butter_bandpass(rng.normal(0.0, 1.0, hit_n), 900.0 + idx_hit * 180, 4200.0) * np.exp(-240.0 * t_h)
+            wood = np.sin(2 * np.pi * (620.0 + idx_hit * 55) * t_h) * np.exp(-190.0 * t_h) * 0.35
+            out_mono[i0 : i0 + hit_n] += (snap + wood) * (0.45 + idx_hit * 0.06)
+        out = _apply_reverb(_pan_stereo(out_mono, -0.08), wet=0.10)[: int(SR * 0.36)]
+
+    elif sfx_name == "redact_rip":
+        # 破れ紙・黒塗りバー解除のシャープな紙裂きスワイプ音
+        dur = 0.26
+        n = int(SR * dur)
+        t = np.linspace(0.0, dur, n, dtype=np.float64)
+        rng = np.random.default_rng(152)
+        noise = rng.normal(0.0, 1.0, n)
+        rip_hi = _butter_bandpass(noise, 2200.0, 7600.0) * (0.65 + 0.35 * np.sin(2 * np.pi * 65.0 * t))
+        rip_mid = _butter_bandpass(noise, 700.0, 2200.0) * 0.55
+        env = np.minimum(1.0, t / 0.012) * np.exp(-9.0 * t)
+        pan_c = np.linspace(-0.35, 0.35, n)
+        mono = (rip_hi + rip_mid) * env * 0.72
+        st = np.stack([mono * np.cos((pan_c + 1) * np.pi / 4), mono * np.sin((pan_c + 1) * np.pi / 4)], axis=1)
+        out = _apply_reverb(st, wet=0.14)[: int(SR * 0.35)]
+
+    elif sfx_name == "gavel_slam":
+        # 法廷判決木槌・公式スタンプ強打のタイトな重厚インパクト
+        dur = 0.38
+        n = int(SR * dur)
+        t = np.linspace(0.0, dur, n, dtype=np.float64)
+        rng = np.random.default_rng(163)
+        wood_body = (np.sin(2 * np.pi * 145.0 * t) + 0.6 * np.sin(2 * np.pi * 290.0 * t)) * np.exp(-26.0 * t)
+        crack = _butter_bandpass(rng.normal(0.0, 1.0, n), 600.0, 3400.0) * np.exp(-150.0 * t) * 0.85
+        thud = np.sin(2 * np.pi * (55.0 + 95.0 * np.exp(-45.0 * t)) * t) * np.exp(-18.0 * t) * 0.7
+        mono = np.minimum(1.0, t / 0.002) * (wood_body * 0.7 + crack + thud)
+        out = _apply_reverb(_pan_stereo(mono, 0.0), wet=0.28)[: int(SR * 0.58)]
+
+    elif sfx_name == "glitch_zap":
+        # RGBグリッチ切替・ブラウン管切替のデジタルノイズスパーク
+        dur = 0.16
+        n = int(SR * dur)
+        t = np.linspace(0.0, dur, n, dtype=np.float64)
+        rng = np.random.default_rng(174)
+        static = _butter_bandpass(rng.normal(0.0, 1.0, n), 1400.0, 8200.0)
+        mod = np.sign(np.sin(2 * np.pi * 92.0 * t))
+        chirp = np.sin(2 * np.pi * np.linspace(2600.0, 320.0, n) * t) * 0.35
+        env = np.exp(-22.0 * t)
+        mono = (static * mod * 0.65 + chirp) * env * 0.6
+        out = _apply_reverb(_pan_stereo(mono, 0.22), wet=0.08)[: int(SR * 0.22)]
+
     else:
         return np.zeros((int(SR * 0.1), 2), dtype=np.float32)
 
@@ -558,6 +635,12 @@ def ensure_audio_assets(force: bool = False) -> None:
         "marker_swipe",
         "type_tick",
         "bass_drop_hit",
+        "sms_pop",
+        "error_buzz",
+        "flap_click",
+        "redact_rip",
+        "gavel_slam",
+        "glitch_zap",
     )
     for s in sfx_list:
         p = SFX_DIR / f"{s}.wav"

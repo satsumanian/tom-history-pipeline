@@ -163,7 +163,16 @@ export const GeoMapStage: React.FC<{
 
     const latDir = curLat >= 0 ? "N" : "S";
     const lonDir = curLon >= 0 ? "E" : "W";
-    const hudText = `LAT ${Math.abs(curLat).toFixed(2)}°${latDir}  LON ${Math.abs(curLon).toFixed(2)}°${lonDir}  //  ${creepZoom.toFixed(1)}X`;
+    const mapVariant = (beat.visual_variant || (isGlobe ? "globe_orbital_dive" : "map_3d_drone")).toLowerCase();
+    const isRadar = !compactMode && !isGlobe && mapVariant === "map_radar_sweep";
+    const isRoute = !compactMode && !isGlobe && mapVariant === "map_route_tracker";
+    const isSpotlight = !compactMode && !isGlobe && mapVariant === "map_border_spotlight";
+    const radarAngle = (frame * 5.2) % 360;
+    const hudText = isRadar
+        ? `RADAR LOCK // ${Math.abs(curLat).toFixed(2)}°${latDir} ${Math.abs(curLon).toFixed(2)}°${lonDir}`
+        : isRoute
+          ? `ROUTE VECTOR // ${creepZoom.toFixed(1)}X TRACK`
+          : `LAT ${Math.abs(curLat).toFixed(2)}°${latDir}  LON ${Math.abs(curLon).toFixed(2)}°${lonDir}  //  ${creepZoom.toFixed(1)}X`;
 
     return (
         <div
@@ -275,14 +284,16 @@ export const GeoMapStage: React.FC<{
 
                             if (isPrimary) {
                                 fill = theme.primaryHighlight;
-                                stroke = theme.accent;
-                                strokeW = 3.2;
-                                fillOpacity = hasCustomShapes ? 0.24 : 0.44;
+                                stroke = isSpotlight ? "#FEF08A" : theme.accent;
+                                strokeW = isSpotlight ? 5.2 : 3.2;
+                                fillOpacity = isSpotlight ? 0.68 : hasCustomShapes ? 0.24 : 0.44;
                             } else if (isSecondary) {
                                 fill = theme.secondaryHighlight;
                                 stroke = theme.secondaryHighlight;
                                 strokeW = 2.8;
-                                fillOpacity = hasCustomShapes ? 0.18 : 0.30;
+                                fillOpacity = isSpotlight ? 0.14 : hasCustomShapes ? 0.18 : 0.30;
+                            } else if (isSpotlight) {
+                                fillOpacity = 0.22;
                             }
 
                             return (
@@ -387,8 +398,23 @@ export const GeoMapStage: React.FC<{
                     {/* 地面に広がるレーダー波紋 */}
                     {pinPt && (
                         <g transform={`translate(${pinPt[0]}, ${pinPt[1]})`}>
-                            <circle cx={0} cy={0} r={pulseRadius} fill="none" stroke={theme.accent} strokeWidth={4} opacity={pulseAlpha} />
-                            <circle cx={0} cy={0} r={11} fill={theme.accent} stroke="#070D19" strokeWidth={3} />
+                            <circle cx={0} cy={0} r={pulseRadius} fill="none" stroke={isRadar ? "#34D399" : theme.accent} strokeWidth={4} opacity={pulseAlpha} />
+                            <circle cx={0} cy={0} r={11} fill={isRadar ? "#34D399" : theme.accent} stroke="#070D19" strokeWidth={3} />
+                        </g>
+                    )}
+
+                    {/* ルート追跡バリアント用：移動ベクトル線＋機影ターゲット */}
+                    {isRoute && pinPt && (
+                        <g>
+                            <path
+                                d={`M ${pinPt[0] - 260},${pinPt[1] - 190} Q ${pinPt[0] - 80},${pinPt[1] - 230} ${pinPt[0]},${pinPt[1]}`}
+                                fill="none"
+                                stroke={theme.accent}
+                                strokeWidth={6}
+                                strokeDasharray="14 10"
+                                strokeDashoffset={-frame * 2.5}
+                            />
+                            <circle cx={pinPt[0] - 260} cy={pinPt[1] - 190} r={10} fill={theme.secondaryHighlight} stroke="#FFFFFF" strokeWidth={3} />
                         </g>
                     )}
                 </svg>
@@ -473,6 +499,30 @@ export const GeoMapStage: React.FC<{
             )}
 
             {/* 控えめなリアルタイム座標 HUD テレメトリ */}
+            {isRadar && (
+                <svg width={1080} height={stageHeight} style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
+                    <g transform={`translate(${focalX}, ${focalY})`}>
+                        {[150, 290, 430].map((r) => (
+                            <circle key={r} r={r} fill="none" stroke="#34D399" strokeOpacity={0.34} strokeWidth={2.5} strokeDasharray="8 8" />
+                        ))}
+                        <g transform={`rotate(${radarAngle})`}>
+                            <path d="M 0,0 L 0,-430 A 430,430 0 0,1 260,-342 Z" fill="rgba(52, 211, 153, 0.22)" />
+                            <line x1={0} y1={0} x2={0} y2={-430} stroke="#34D399" strokeWidth={4} />
+                        </g>
+                    </g>
+                </svg>
+            )}
+            {isSpotlight && (
+                <div
+                    style={{
+                        position: "absolute",
+                        inset: 0,
+                        zIndex: 3,
+                        pointerEvents: "none",
+                        background: "radial-gradient(circle at 50% 44%, transparent 22%, rgba(2,6,23,0.78) 72%)",
+                    }}
+                />
+            )}
             {!compactMode && !hideLabelsForCenterImpact && (
                 <div
                     style={{

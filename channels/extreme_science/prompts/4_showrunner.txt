@@ -17,5 +17,5 @@ Strict Production Specs:
    - `visual_theme`: ONLY from `"blueprint_cyan"`, `"hazard_amber"`, `"orbital_void"`, `"lab_sterile"`.
    - `bgm_mood`: ONLY from `"telemetry_pulse"`, `"structural_warning"`, `"deep_frontier"`.
    - Use at least 5 distinct `visual_mode` types from `"archive_collage"`, `"telemetry_blueprint"`, `"scale_compare"`, `"document_highlight"`, `"split_dual_view"`, `"map_3d_tilt"` inside `shared` beats (MUST include at least 2 `"telemetry_blueprint"` beats!) with ZERO back-to-back repeats.
-   - Fill `blueprint` completely on every `"telemetry_blueprint"` beat (`diagram_type`, `headline`, `spec_label`, `spec_value`, `actual_label`, `actual_value`, `danger_pct` 0-100, `status_badge`, `footnote`).
+   - Fill `blueprint` completely on every `"telemetry_blueprint"` beat (`diagram_type`, `headline`, `spec_label`, `spec_value`, `actual_label`, `actual_value`, `danger_pct` 0-100, `status_badge`, `footnote`). Assign a UNIQUE context-matched `visual_variant` + short `visual_subtext` to EVERY beat (Beat 1 uses `full_bleed_callout`; NEVER repeat the same document/photo/blueprint style twice!) and mix across all 10 `transition` types.
    - Advertiser-friendly forensic tone (zero graphic gore), Grade 6-7 visual English, digits for all numbers/years, strong power-word `highlight_words` only, strict `archive_media_id` matching `AVAILABLE VERIFIED MEDIA`.

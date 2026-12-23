@@ -65,6 +65,7 @@ def _compact_draft_for_review(draft: GeoEpisodeScript) -> str:
             "tier": b["tier"],
             "section": b["section"],
             "visual_mode": b["visual_mode"],
+            "visual_variant": b.get("visual_variant", ""),
             "caption_style": b["caption_style"],
             "bgm_drop": b["bgm_drop"],
             "line": b["line"],
@@ -507,7 +508,7 @@ def main():
         "",
         "## Final Compiled Script",
         *[
-            f"- **Beat {b.beat_id} [{b.tier} / {b.section} / {b.visual_mode} / trans={b.transition} / cap={b.caption_style}"
+            f"- **Beat {b.beat_id} [{b.tier} / {b.section} / {b.visual_mode}:{b.visual_variant} / trans={b.transition} / cap={b.caption_style}"
             + (" / BGM_DROP" if b.bgm_drop else "")
             + f" / sfx={b.sfx}]:** \"{b.line}\""
             + (f"\n  - Banner: `{b.top_banner}` | Highlights: `{b.highlight_words}`" if b.top_banner else f"\n  - Highlights: `{b.highlight_words}`")

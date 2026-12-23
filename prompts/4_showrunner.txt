@@ -18,4 +18,4 @@ Strict Production Specs:
 3. **GRADE 6-7 VISUAL ENGLISH & POWER MARKERS:**
    - ZERO bureaucratic jargon (`administrative`, `contradiction`, `condominium`, `lucrative`, `jurisdiction`, `demarcation`, `tract`, `meanwhile`, `furthermore`, `moreover`, `like and subscribe`). Digits for all years/numbers (`1899`, `795`).
    - `highlight_words`: 1-2 strong impact words per beat ONLY (never glue words like `up`, `into`, `with`, `square`).
-   - Rotate at least 5 distinct `visual_mode` types inside `shared` beats with ZERO back-to-back repeats, and keep `loop_end` visually distinct from Beats 1, 13, 17, 18, 19. Match `archive_media_id` strictly to `AVAILABLE VERIFIED MEDIA`.
+   - Rotate at least 5 distinct `visual_mode` types inside `shared` beats with ZERO back-to-back repeats, assign a UNIQUE context-matched `visual_variant` + short `visual_subtext` to EVERY beat (Beat 1 uses `full_bleed_callout`; NEVER reuse the same document/photo template twice!), mix across all 10 `transition` types, and keep `loop_end` visually distinct from Beats 1, 13, 17, 18, 19. Match `archive_media_id` strictly to `AVAILABLE VERIFIED MEDIA`.

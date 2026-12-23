@@ -3,6 +3,7 @@
 import re
 from channels import ChannelConfig, get_channel
 from schemas import GeoEpisodeScript
+from visual_catalog import assign_diverse_visual_variants
 
 BANNED_CLICHES = [
     r"\bdelve into\b",
@@ -561,10 +562,8 @@ def lint_script(
             b.map_action.camera_bearing = (-7.5 if idx % 2 == 0 else 7.5) if abs(raw_bearing) < 2.0 else max(-16.0, min(16.0, raw_bearing))
         b.map_action.pin_label = b.map_action.pin_label[:26].strip()
 
-        if b.visual_mode == "split_dual_view":
-            b.transition = "split_wipe"
-        elif b.visual_mode in ("document_highlight", "financial_chart", "telemetry_blueprint") and b.transition == "split_wipe":
-            b.transition = "whip_zoom"
+        if b.visual_mode in ("document_highlight", "financial_chart", "telemetry_blueprint") and b.transition == "split_wipe":
+            b.transition = "paper_slide_tear" if b.visual_mode == "document_highlight" else "whip_zoom"
 
         if b.top_banner.strip():
             if re.search(r"\b(the\s+loop|loop\s+end|conclusion|end\s+card|summary)\b", b.top_banner, re.IGNORECASE):
@@ -678,5 +677,8 @@ def lint_script(
             if b.top_banner.strip():
                 b.top_banner = ""
                 banner_count -= 1
+
+    # 11. V6 表現10倍化（全57バリアント）0重複＆異素材ローテーション強制割り当て
+    assign_diverse_visual_variants(script.beats, ch.channel_id)
 
     return errors

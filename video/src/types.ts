@@ -13,7 +13,17 @@ export type VisualMode =
     | "financial_chart"
     | "telemetry_blueprint";
 
-export type TransitionType = "whip_zoom" | "whip_pan" | "split_wipe" | "impact_cut";
+export type TransitionType =
+    | "whip_zoom"
+    | "whip_pan"
+    | "split_wipe"
+    | "impact_cut"
+    | "shutter_blink"
+    | "glitch_rgb"
+    | "paper_slide_tear"
+    | "iris_circle_wipe"
+    | "film_burn_flash"
+    | "vertical_elevator";
 export type CaptionStyle = "lower_focus" | "center_impact";
 export type FontProfile = "geo" | "finance" | "science";
 
@@ -129,6 +139,8 @@ export interface GeoBeat {
     beat_id: number;
     section: "hook" | "evidence" | "backstory" | "twist" | "human_story" | "loop_end";
     visual_mode: VisualMode;
+    visual_variant?: string;
+    visual_subtext?: string;
     transition?: TransitionType;
     caption_style?: CaptionStyle;
     bgm_drop?: boolean;
