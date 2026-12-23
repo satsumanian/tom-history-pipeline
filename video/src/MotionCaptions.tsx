@@ -1,13 +1,14 @@
 /**
- * V3 ハイブリッド字幕・タイポグラフィエンジン
- * 1. lower_focus (80%): 発話中ワードのアクティブバウンス ＋ キーワード背後に左から右へ伸びる「Vox風蛍光マーカー座布団」
- * 2. center_impact (20%・1〜2ビート限定): 画面中央に巨大な2〜3段キネティック文字が音ハメで積み上がるクライマックス演出
+ * V5 マルチチャンネル対応ハイブリッド字幕・成長フックUIエンジン
+ * 1. チャンネル別フォントプロファイル (geo: Anton+Montserrat / finance: Oswald+Inter / science: Bebas Neue+Space Grotesk)
+ * 2. 0.0秒ネタバレ完全防止：Beat 1 では場所・企業名を隠し「シリーズ図鑑番号＋好奇心フック看板」のみ表示、Beat 2 でアンロック！
+ * 3. ループ非破壊の「二択コメント誘導ピル (CommentPromptOverlay)」をラスト約4.5秒に表示し、コメント閲覧中の裏ループ再生を誘発！
  */
 
 import React, { useEffect, useMemo, useState } from "react";
 import { continueRender, delayRender, Easing, interpolate, spring } from "remotion";
 import { GeoTheme } from "./themes";
-import { CaptionStyle, WordTiming } from "./types";
+import { CaptionStyle, FontProfile, WordTiming } from "./types";
 
 interface CaptionChunk {
     words: WordTiming[];
@@ -15,8 +16,21 @@ interface CaptionChunk {
     end_ms: number;
 }
 
-const DISPLAY_FONT = '"Anton", "Montserrat", "Arial Black", sans-serif';
-const BODY_FONT = '"Montserrat", "Segoe UI", "DejaVu Sans", Arial, sans-serif';
+const FONT_STACKS: Record<FontProfile, { display: string; body: string }> = {
+    geo: {
+        display: '"Anton", "Montserrat", "Arial Black", sans-serif',
+        body: '"Montserrat", "Segoe UI", "DejaVu Sans", Arial, sans-serif',
+    },
+    finance: {
+        display: '"Oswald", "Anton", "Arial Black", sans-serif',
+        body: '"Inter", "Segoe UI", "DejaVu Sans", Arial, sans-serif',
+    },
+    science: {
+        display: '"Bebas Neue", "Anton", "Arial Black", sans-serif',
+        body: '"Space Grotesk", "Segoe UI", "DejaVu Sans", Arial, sans-serif',
+    },
+};
+
 const SWEEP_EASE = Easing.bezier(0.18, 1, 0.32, 1);
 
 export const CaptionFontLoader: React.FC = () => {
@@ -30,7 +44,7 @@ export const CaptionFontLoader: React.FC = () => {
                 continueRender(handle);
             }
         };
-        const timer = setTimeout(done, 2000);
+        const timer = setTimeout(done, 2500);
         if (typeof document !== "undefined" && document.fonts) {
             document.fonts.ready.then(done).catch(done);
         } else {
@@ -41,7 +55,7 @@ export const CaptionFontLoader: React.FC = () => {
 
     return (
         <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@700;800;900&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Inter:wght@700;800;900&family=JetBrains+Mono:wght@700;800&family=Montserrat:wght@700;800;900&family=Oswald:wght@600;700&family=Space+Grotesk:wght@700&display=swap');
     `}</style>
     );
 };
@@ -101,30 +115,49 @@ function buildCaptionChunks(words: WordTiming[], maxWordsPerChunk = 3): CaptionC
 export const TopOverlayHeader: React.FC<{
     hookBadge: string;
     regionLabel: string;
+    seriesBadge?: string;
     topBanner: string;
+    activeIndex: number;
     hideBanner?: boolean;
+    fontProfile?: FontProfile;
     theme: GeoTheme;
     frame: number;
     beatLocalFrame: number;
     fps: number;
-}> = ({ hookBadge, regionLabel, topBanner, hideBanner = false, theme, frame, beatLocalFrame, fps }) => {
-    const showHook = frame < Math.round(fps * 3.0);
+}> = ({
+    hookBadge,
+    regionLabel,
+    seriesBadge = "",
+    topBanner,
+    activeIndex,
+    hideBanner = false,
+    fontProfile = "geo",
+    theme,
+    frame,
+    beatLocalFrame,
+    fps,
+}) => {
+    const fonts = FONT_STACKS[fontProfile] || FONT_STACKS.geo;
+    const isBeatOne = activeIndex === 0;
+    const showHook = isBeatOne || frame < Math.round(fps * 2.4);
     const enter = spring({
         frame: showHook ? frame : beatLocalFrame,
         fps,
-        config: { damping: 16, stiffness: 185 },
+        config: { damping: 15, stiffness: 195 },
     });
 
+    // 0秒ネタバレ防止：Beat 1 では国名・企業名ピルを隠し、シリーズ図鑑番号だけを表示。Beat 2 でアンロック！
+    const showLocationPill = !isBeatOne && Boolean(regionLabel);
     const activeText = hideBanner ? "" : showHook ? hookBadge : topBanner;
-    if (!activeText && !regionLabel) return null;
+    if (!activeText && !showLocationPill && !seriesBadge) return null;
 
     return (
         <div
             style={{
                 position: "absolute",
-                top: 82,
-                left: 54,
-                right: 54,
+                top: 78,
+                left: 50,
+                right: 50,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -133,40 +166,62 @@ export const TopOverlayHeader: React.FC<{
                 zIndex: 12,
             }}
         >
-            {regionLabel && (
-                <div
-                    style={{
-                        background: "rgba(7, 13, 25, 0.84)",
-                        border: `1.5px solid ${theme.secondaryHighlight}`,
-                        color: "#F8FAFC",
-                        fontFamily: BODY_FONT,
-                        fontSize: 18,
-                        fontWeight: 800,
-                        letterSpacing: 2.2,
-                        padding: "5px 18px",
-                        borderRadius: 999,
-                        textTransform: "uppercase",
-                    }}
-                >
-                    {regionLabel}
-                </div>
-            )}
+            {/* 上段ピル行：シリーズ図鑑番号（登録トリガー）＋ Beat 2 以降アンロックされる場所/事件ピル */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+                {seriesBadge && (
+                    <div
+                        style={{
+                            background: theme.accent,
+                            color: theme.accentText,
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: 18,
+                            fontWeight: 800,
+                            letterSpacing: 1.6,
+                            padding: "5px 16px",
+                            borderRadius: 999,
+                            textTransform: "uppercase",
+                            boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
+                        }}
+                    >
+                        {seriesBadge}
+                    </div>
+                )}
+
+                {showLocationPill && (
+                    <div
+                        style={{
+                            background: "rgba(7, 13, 25, 0.86)",
+                            border: `1.5px solid ${theme.secondaryHighlight}`,
+                            color: "#F8FAFC",
+                            fontFamily: fonts.body,
+                            fontSize: 18,
+                            fontWeight: 800,
+                            letterSpacing: 2.0,
+                            padding: "5px 18px",
+                            borderRadius: 999,
+                            textTransform: "uppercase",
+                        }}
+                    >
+                        {regionLabel}
+                    </div>
+                )}
+            </div>
 
             {activeText && (
                 <div
                     style={{
                         background: showHook ? theme.primaryHighlight : theme.accent,
                         color: showHook ? "#FFFFFF" : theme.accentText,
-                        fontFamily: DISPLAY_FONT,
-                        fontSize: showHook ? 48 : 38,
-                        letterSpacing: 1.4,
-                        lineHeight: 1.1,
-                        padding: showHook ? "10px 28px" : "8px 24px",
+                        fontFamily: fonts.display,
+                        fontSize: showHook ? (fontProfile === "science" ? 60 : 52) : fontProfile === "science" ? 46 : 38,
+                        letterSpacing: fontProfile === "science" ? 2.4 : 1.4,
+                        lineHeight: 1.06,
+                        padding: showHook ? "11px 30px" : "8px 24px",
                         borderRadius: 12,
-                        boxShadow: "0 14px 36px rgba(0, 0, 0, 0.58)",
+                        boxShadow: "0 16px 38px rgba(0, 0, 0, 0.62)",
                         textTransform: "uppercase",
                         textAlign: "center",
-                        transform: `scale(${interpolate(enter, [0, 1], [showHook ? 0.94 : 0.88, 1])})`,
+                        transform: `scale(${interpolate(enter, [0, 1], [showHook ? 0.92 : 0.88, 1])})`,
                         opacity: showHook ? 1 : enter,
                     }}
                 >
@@ -177,16 +232,106 @@ export const TopOverlayHeader: React.FC<{
     );
 };
 
+/** ラスト4.5秒に音声ループを壊さず表示される二択コメント誘導オーバーレイ */
+export const CommentPromptOverlay: React.FC<{
+    promptText?: string;
+    remainingMs: number;
+    hide?: boolean;
+    theme: GeoTheme;
+    fontProfile?: FontProfile;
+    fps: number;
+}> = ({ promptText, remainingMs, hide = false, theme, fontProfile = "geo", fps }) => {
+    const clean = (promptText || "").trim();
+    if (!clean || hide || remainingMs > 4600 || remainingMs < 150) return null;
+
+    const fonts = FONT_STACKS[fontProfile] || FONT_STACKS.geo;
+    const elapsedFrames = Math.max(0, Math.round(((4600 - remainingMs) / 1000) * fps));
+    const pop = spring({
+        frame: elapsedFrames,
+        fps,
+        config: { damping: 14, stiffness: 210 },
+    });
+    const pulse = 1 + Math.sin(elapsedFrames * 0.25) * 0.025;
+
+    return (
+        <div
+            style={{
+                position: "absolute",
+                bottom: 515,
+                left: 56,
+                right: 136,
+                display: "flex",
+                justifyContent: "center",
+                pointerEvents: "none",
+                zIndex: 16,
+            }}
+        >
+            <div
+                style={{
+                    background: "rgba(7, 13, 25, 0.92)",
+                    border: `2.5px solid ${theme.accent}`,
+                    borderRadius: 999,
+                    padding: "11px 24px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 12,
+                    boxShadow: "0 14px 34px rgba(0,0,0,0.68)",
+                    transform: `translateY(${interpolate(pop, [0, 1], [22, 0])}px) scale(${(pop * pulse).toFixed(3)})`,
+                    opacity: pop,
+                }}
+            >
+                <span
+                    style={{
+                        background: theme.accent,
+                        color: theme.accentText,
+                        fontFamily: '"JetBrains Mono", monospace',
+                        fontSize: 17,
+                        fontWeight: 900,
+                        padding: "3px 10px",
+                        borderRadius: 999,
+                    }}
+                >
+                    COMMENTS
+                </span>
+                <span
+                    style={{
+                        color: "#FFFFFF",
+                        fontFamily: fonts.body,
+                        fontSize: 22,
+                        fontWeight: 900,
+                        letterSpacing: 0.6,
+                        textTransform: "uppercase",
+                    }}
+                >
+                    {clean}
+                </span>
+            </div>
+        </div>
+    );
+};
+
 export const KineticCaption: React.FC<{
     beatId: number;
     captionStyle?: CaptionStyle;
+    fontProfile?: FontProfile;
     wordTimings: WordTiming[];
     fallbackLine: string;
     highlightWords: string[];
     theme: GeoTheme;
     currentMs: number;
     fps: number;
-}> = ({ beatId, captionStyle = "lower_focus", wordTimings, fallbackLine, highlightWords, theme, currentMs, fps }) => {
+}> = ({
+    beatId,
+    captionStyle = "lower_focus",
+    fontProfile = "geo",
+    wordTimings,
+    fallbackLine,
+    highlightWords,
+    theme,
+    currentMs,
+    fps,
+}) => {
+    const fonts = FONT_STACKS[fontProfile] || FONT_STACKS.geo;
     const safeWords: WordTiming[] = useMemo(() => {
         if (wordTimings && wordTimings.length > 0) return wordTimings;
         return fallbackLine
@@ -209,7 +354,6 @@ export const KineticCaption: React.FC<{
     /* === A. クライマックス用：画面中央フルスクリーン・キネティック・スタック === */
     if (captionStyle === "center_impact") {
         const allLines = buildCaptionChunks(safeWords, 3);
-        // 5行以上になる長文ビートでも末尾の単語が欠落しないよう、3行ずつのページに自動分割して発話進行に同期させる
         const pages: CaptionChunk[][] = [];
         if (allLines.length <= 4) {
             pages.push(allLines);
@@ -270,13 +414,13 @@ export const KineticCaption: React.FC<{
                                     <span
                                         key={wIdx}
                                         style={{
-                                            fontFamily: DISPLAY_FONT,
+                                            fontFamily: fonts.display,
                                             fontSize: isFourLines ? (isKey ? 82 : 70) : isKey ? 92 : 78,
                                             lineHeight: 1.05,
-                                            letterSpacing: 1.6,
+                                            letterSpacing: fontProfile === "science" ? 2.4 : 1.6,
                                             textTransform: "uppercase",
-                                            color: isKey ? "#070D19" : "#FFFFFF",
-                                            background: isKey ? "#FACC15" : "transparent",
+                                            color: isKey ? theme.accentText : "#FFFFFF",
+                                            background: isKey ? theme.accent : "transparent",
                                             padding: isKey ? "4px 20px" : "0",
                                             borderRadius: 10,
                                             textShadow: isKey ? "none" : "0 10px 28px rgba(0,0,0,0.92)",
@@ -294,7 +438,7 @@ export const KineticCaption: React.FC<{
         );
     }
 
-    /* === B. 通常パート（80%）：伸びる蛍光マーカー座布団 ＋ 発話フォーカス字幕 === */
+    /* === B. 通常パート：伸びる蛍光マーカー座布団 ＋ 発話フォーカス字幕 === */
     const chunks = buildCaptionChunks(safeWords, 3);
     let activeChunkIdx = 0;
     for (let i = 0; i < chunks.length; i++) {
@@ -313,6 +457,8 @@ export const KineticCaption: React.FC<{
 
     const chunkElapsedFrames = Math.max(0, Math.round(((currentMs - chunk.start_ms) / 1000) * fps));
     const chunkPop = spring({ frame: chunkElapsedFrames, fps, config: { damping: 16, stiffness: 260 } });
+    const markerBg = fontProfile === "geo" ? "#FACC15" : theme.accent;
+    const markerFg = fontProfile === "geo" ? "#070D19" : theme.accentText;
 
     return (
         <div
@@ -367,12 +513,11 @@ export const KineticCaption: React.FC<{
                                     transform: isCurrent ? "scale(1.08) rotate(-1deg)" : "scale(1) rotate(-1deg)",
                                 }}
                             >
-                                {/* 左から右へシュッと伸びる蛍光マーカー座布団 */}
                                 <span
                                     style={{
                                         position: "absolute",
                                         inset: 0,
-                                        background: "#FACC15",
+                                        background: markerBg,
                                         borderRadius: 10,
                                         transformOrigin: "left center",
                                         transform: `scaleX(${sweepPct})`,
@@ -384,12 +529,12 @@ export const KineticCaption: React.FC<{
                                     style={{
                                         position: "relative",
                                         zIndex: 1,
-                                        fontFamily: DISPLAY_FONT,
+                                        fontFamily: fonts.display,
                                         fontWeight: 900,
-                                        fontSize: 64,
+                                        fontSize: fontProfile === "science" ? 72 : 64,
                                         lineHeight: 1.08,
-                                        letterSpacing: 1.2,
-                                        color: sweepPct > 0.45 ? "#070D19" : "#FACC15",
+                                        letterSpacing: fontProfile === "science" ? 2.0 : 1.2,
+                                        color: sweepPct > 0.45 ? markerFg : markerBg,
                                     }}
                                 >
                                     {wt.word}
@@ -402,7 +547,7 @@ export const KineticCaption: React.FC<{
                         <span
                             key={`${beatId}-${activeChunkIdx}-${idx}`}
                             style={{
-                                fontFamily: BODY_FONT,
+                                fontFamily: fonts.body,
                                 fontWeight: 900,
                                 fontSize: 54,
                                 lineHeight: 1.12,

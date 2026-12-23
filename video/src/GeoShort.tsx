@@ -1,17 +1,19 @@
 /**
- * V3 地理・歴史ミステリー Shorts メインコンポジション
- * - 6種の多彩なビジュアルステージ切替
- * - 4種のシネマティック・トランジション (whip_zoom / whip_pan / split_wipe / impact_cut)
- * - アナログフィルム粒子テクスチャ＆ハイブリッド字幕の統合
+ * V5 マルチチャンネル Shorts メインコンポジション
+ * - 8種の多彩なビジュアルステージ切替 (既存6種 + Ch.2金融チャート + Ch.3設計図テレメトリ)
+ * - チャンネル別フォントプロファイル・シリーズ図鑑番号・0秒ネタバレ防止ヘッダー
+ * - ラスト4.5秒のループ非破壊二択コメント誘導オーバーレイ統合
  */
 
 import React from "react";
 import { AbsoluteFill, Audio, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { ArchiveStage } from "./ArchiveStage";
+import { BlueprintStage } from "./BlueprintStage";
+import { ChartStage } from "./ChartStage";
 import { CompareStage } from "./CompareStage";
 import { DocumentStage } from "./DocumentStage";
 import { GeoMapStage } from "./GeoMapStage";
-import { CaptionFontLoader, KineticCaption, TopOverlayHeader } from "./MotionCaptions";
+import { CaptionFontLoader, CommentPromptOverlay, KineticCaption, TopOverlayHeader } from "./MotionCaptions";
 import { SplitDualStage } from "./SplitDualStage";
 import { getTheme } from "./themes";
 import { GeoTimelineData } from "./types";
@@ -23,12 +25,18 @@ export type GeoShortProps = {
 const TRANS_EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
 export const EMPTY_TIMELINE: GeoTimelineData = {
+    channel_id: "geo_mystery",
+    channel_display_name: "GeoMystery",
+    series_badge: "WORLD GLITCH #01",
+    font_profile: "geo",
+    split_badge_label: "GEO-SYNC SPLIT",
     episode_id: "preview",
     title: "Loading...",
-    hook_badge: "GEOGRAPHY MYSTERY",
+    hook_badge: "FREE LAND NOBODY WANTS?",
     region_label: "WORLD MAP",
     visual_theme: "tactical_dark",
     bgm_mood: "mystery_pulse",
+    comment_prompt_badge: "WOULD YOU CLAIM IT? VOTE",
     topic_geo_meta: {
         category: "border_anomaly",
         center_lat: 21.87,
@@ -49,7 +57,9 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
     const frame = useCurrentFrame();
     const { fps, durationInFrames } = useVideoConfig();
     const currentMs = (frame / fps) * 1000;
+    const remainingMs = Math.max(0, (timeline.total_duration_ms || 0) - currentMs);
     const theme = getTheme(timeline.visual_theme);
+    const fontProfile = timeline.font_profile || "geo";
     const beats = timeline.beats || [];
 
     let activeIndex = 0;
@@ -88,7 +98,6 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
     let stageTy = 0;
     let stageBlur = 0;
 
-    // 1. 次のビートへ突っ込む出口モーション（終盤5フレーム：inputRangeは昇順必須）
     if (framesToBeatEnd < 5 && outTrans !== "none") {
         const outP = interpolate(framesToBeatEnd, [0, 5], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         if (outTrans === "whip_zoom") {
@@ -100,7 +109,6 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
         }
     }
 
-    // 2. 新ビートへ飛び込む入口モーション（冒頭8フレーム）
     if (beatLocalFrame < 8 && inTrans !== "none") {
         const inP = interpolate(beatLocalFrame, [0, 8], [0, 1], {
             easing: TRANS_EASE,
@@ -127,7 +135,7 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
             : 0;
 
     return (
-        <AbsoluteFill style={{ backgroundColor: theme.bg, fontFamily: '"Montserrat", "DejaVu Sans", sans-serif', overflow: "hidden" }}>
+        <AbsoluteFill style={{ backgroundColor: theme.bg, fontFamily: '"Montserrat", "Inter", "DejaVu Sans", sans-serif', overflow: "hidden" }}>
             <CaptionFontLoader />
             <Audio src={staticFile("audio/mix_full.wav")} />
 
@@ -157,6 +165,7 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
                         prevBeat={prevBeat}
                         mediaManifest={timeline.media_manifest || []}
                         geoMeta={timeline.topic_geo_meta}
+                        splitBadgeLabel={timeline.split_badge_label}
                         theme={theme}
                         frame={frame}
                         beatLocalFrame={beatLocalFrame}
@@ -191,9 +200,17 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
                 {beat.visual_mode === "scale_compare" && (
                     <CompareStage beat={beat} theme={theme} beatLocalFrame={beatLocalFrame} fps={fps} />
                 )}
+
+                {beat.visual_mode === "financial_chart" && (
+                    <ChartStage beat={beat} theme={theme} beatLocalFrame={beatLocalFrame} fps={fps} />
+                )}
+
+                {beat.visual_mode === "telemetry_blueprint" && (
+                    <BlueprintStage beat={beat} theme={theme} beatLocalFrame={beatLocalFrame} fps={fps} />
+                )}
             </AbsoluteFill>
 
-            {/* 映画的ビネット＆アナログフィルム粒子（ベタ塗りCG感を消す微細グレイン） */}
+            {/* 映画的ビネット＆アナログフィルム粒子 */}
             <AbsoluteFill
                 style={{
                     pointerEvents: "none",
@@ -201,7 +218,6 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
                         "linear-gradient(180deg, rgba(2,6,23,0.48) 0%, rgba(2,6,23,0) 22%, rgba(2,6,23,0) 62%, rgba(2,6,23,0.72) 100%)",
                 }}
             />
-            {/* 270x480の軽量バッファを4倍拡大して描画することで、メモリ消費を1/16に抑えつつ35mmフィルム粒子感を再現 */}
             <svg
                 width={270}
                 height={480}
@@ -225,22 +241,36 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
                 <AbsoluteFill style={{ backgroundColor: "#020617", opacity: cutFlash, pointerEvents: "none" }} />
             )}
 
-            {/* 0.0秒フック見出し＆地域ピル（center_impact 時は自動非表示にして画面衝突を防ぐ） */}
+            {/* 0秒ネタバレ防止ヘッダー＆シリーズ図鑑ナンバリング */}
             <TopOverlayHeader
                 hookBadge={timeline.hook_badge}
                 regionLabel={timeline.region_label}
+                seriesBadge={timeline.series_badge}
                 topBanner={beat.top_banner}
+                activeIndex={activeIndex}
                 hideBanner={beat.caption_style === "center_impact"}
+                fontProfile={fontProfile}
                 theme={theme}
                 frame={frame}
                 beatLocalFrame={beatLocalFrame}
                 fps={fps}
             />
 
-            {/* ハイブリッド字幕（80% マーカー座布団フォーカス / 20% センター巨大インパクト） */}
+            {/* 終盤4.5秒・音声ループ非破壊の二択コメント誘導オーバーレイ */}
+            <CommentPromptOverlay
+                promptText={timeline.comment_prompt_badge}
+                remainingMs={remainingMs}
+                hide={beat.caption_style === "center_impact"}
+                theme={theme}
+                fontProfile={fontProfile}
+                fps={fps}
+            />
+
+            {/* ハイブリッド字幕 */}
             <KineticCaption
                 beatId={beat.beat_id}
                 captionStyle={beat.caption_style}
+                fontProfile={fontProfile}
                 wordTimings={beat.word_timings}
                 fallbackLine={beat.display_line || beat.line}
                 highlightWords={beat.highlight_words}

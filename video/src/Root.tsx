@@ -1,6 +1,14 @@
 import React from "react";
 import { CalculateMetadataFunction, Composition, Still, staticFile } from "remotion";
-import { YouTubeBannerClean, YouTubeBannerTitle, YouTubeIcon } from "./BrandAssets";
+import {
+    EdgeFailureBanner,
+    EdgeFailureIcon,
+    VaultLoopholeBanner,
+    VaultLoopholeIcon,
+    YouTubeBannerClean,
+    YouTubeBannerTitle,
+    YouTubeIcon,
+} from "./BrandAssets";
 import { EMPTY_TIMELINE, GeoShort, GeoShortProps } from "./GeoShort";
 import { GeoTimelineData } from "./types";
 
@@ -42,18 +50,9 @@ export const RemotionRoot: React.FC = () => {
                 defaultProps={{ timeline: EMPTY_TIMELINE }}
                 calculateMetadata={calculateMetadata}
             />
-            <Still
-                id="YouTubeIcon"
-                component={YouTubeIcon}
-                width={1024}
-                height={1024}
-            />
-            <Still
-                id="YouTubeBannerClean"
-                component={YouTubeBannerClean}
-                width={2560}
-                height={1440}
-            />
+            {/* Ch.1: GeoMystery ブランディング */}
+            <Still id="YouTubeIcon" component={YouTubeIcon} width={1024} height={1024} />
+            <Still id="YouTubeBannerClean" component={YouTubeBannerClean} width={2560} height={1440} />
             <Still
                 id="YouTubeBannerTitle"
                 component={YouTubeBannerTitle}
@@ -62,6 +61,30 @@ export const RemotionRoot: React.FC = () => {
                 defaultProps={{
                     headline: "HIDDEN BORDERS",
                     subline: "UNTOLD MYSTERIES ON THE WORLD MAP",
+                }}
+            />
+            {/* Ch.2: Vault & Loophole ブランディング */}
+            <Still id="VaultLoopholeIcon" component={VaultLoopholeIcon} width={1024} height={1024} />
+            <Still
+                id="VaultLoopholeBanner"
+                component={VaultLoopholeBanner}
+                width={2560}
+                height={1440}
+                defaultProps={{
+                    headline: "VAULT & LOOPHOLE",
+                    subline: "CORPORATE DOWNFALLS, MONEY TRAPS & LEGAL BACKFIRES",
+                }}
+            />
+            {/* Ch.3: Edge of Failure ブランディング */}
+            <Still id="EdgeFailureIcon" component={EdgeFailureIcon} width={1024} height={1024} />
+            <Still
+                id="EdgeFailureBanner"
+                component={EdgeFailureBanner}
+                width={2560}
+                height={1440}
+                defaultProps={{
+                    headline: "EDGE OF FAILURE",
+                    subline: "ENGINEERING DISASTERS, SPACE RESCUES & EXTREME SURVIVAL",
                 }}
             />
         </>

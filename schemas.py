@@ -1,4 +1,4 @@
-"""地理・歴史ミステリー Shorts 用データスキーマ定義 (V3 シネマティック演出対応)
+"""マルチチャンネル Shorts 用データスキーマ定義 (V5 二段オチ構成・自動コメント連動・3チャンネル指紋分離対応)
 
 注意:
 Gemini の構造化出力 (response_schema) で HTTP 400 エラーが発生するのを防ぐため、
@@ -9,16 +9,27 @@ Pydantic の Field(min_length=..., ge=..., le=...) 等の制約は一切付与�
 from typing import Literal
 from pydantic import BaseModel
 
-# 5種のビジュアルテーマ（チャンネル一覧でのテンプレート量産判定回避用）
+# チャンネル別ビジュアルテーマ（Ch.1: 5種 / Ch.2: 4種 / Ch.3: 4種 — クロスチャンネル指紋分離）
 VisualTheme = Literal[
+    # Ch.1: GeoMystery (地理・国境)
     "tactical_dark",
     "vintage_parchment",
     "satellite_earth",
     "editorial_vox",
     "cold_alert",
+    # Ch.2: Vault & Loophole (企業崩壊・法務)
+    "wallstreet_noir",
+    "legal_ivory",
+    "ledger_slate",
+    "vault_crimson",
+    # Ch.3: Edge of Failure (極限科学・設計ミス)
+    "blueprint_cyan",
+    "hazard_amber",
+    "orbital_void",
+    "lab_sterile",
 ]
 
-# 画面を多彩に変化させる6種の表現モード
+# 画面を多彩に変化させる8種の表現モード（既存6種 + Ch.2金融チャート + Ch.3設計図テレメトリ）
 VisualMode = Literal[
     "globe_zoom",
     "map_3d_tilt",
@@ -26,6 +37,8 @@ VisualMode = Literal[
     "document_highlight",
     "archive_collage",
     "scale_compare",
+    "financial_chart",
+    "telemetry_blueprint",
 ]
 
 # 場面切り替えトランジション種別
@@ -36,7 +49,7 @@ TransitionType = Literal[
     "impact_cut",
 ]
 
-# 字幕スタイル（80% 通常マーカーフォーカス / 20% 画面中央インパクト文字）
+# 字幕スタイル（通常マーカーフォーカス / クライマックス中央インパクト文字）
 CaptionStyle = Literal[
     "lower_focus",
     "center_impact",
@@ -51,13 +64,22 @@ NarrationTone = Literal[
     "loop_wrap",
 ]
 
-# 5種のドキュメンタリーBGMムード
+# チャンネル別に完全分離された11種のドキュメンタリーBGMムード
 BgmMood = Literal[
+    # Ch.1: GeoMystery
     "mystery_pulse",
     "tense_geopolitics",
     "cinematic_discovery",
     "quirky_investigative",
     "arctic_ambient",
+    # Ch.2: Vault & Loophole
+    "boardroom_tension",
+    "corporate_pulse",
+    "courtroom_dossier",
+    # Ch.3: Edge of Failure
+    "telemetry_pulse",
+    "structural_warning",
+    "deep_frontier",
 ]
 
 # スタジオ級Foley/シネマティック効果音
@@ -85,14 +107,35 @@ CompareType = Literal[
     "big_stat",
 ]
 
-# YouTube凝縮版（約42秒）とTikTok収益化版（62秒超）を1回の生成で切り分けるビート階層
-# - shared: YouTube版・TikTok版の両方に含まれる本編コア（冒頭フック〜核心ペイオフ〜ループ終端）
-# - tiktok_bonus: 核心ペイオフ直後に挿入されるTikTok専用の「さらにヤバい実話・余談チャプター」
-# - tiktok_reserve: 発話が速く62秒にわずかに届かない場合のみ同じ1.14x高速テンポのまま自動追加される予備1カット
+ChartType = Literal[
+    "none",
+    "crash_line",
+    "spike_line",
+    "cost_breakdown",
+]
+
+BlueprintType = Literal[
+    "none",
+    "stress_gauge",
+    "unit_mismatch",
+    "countdown_failure",
+    "survival_vitals",
+]
+
+# YouTube凝縮二段オチ版（約38-44秒）とTikTok拡張版（63秒超）を1回の生成で切り分けるビート階層
 BeatTier = Literal[
     "shared",
     "tiktok_bonus",
     "tiktok_reserve",
+]
+
+BeatSection = Literal[
+    "hook",
+    "evidence",
+    "backstory",
+    "twist",
+    "human_story",
+    "loop_end",
 ]
 
 
@@ -132,7 +175,7 @@ class MapAction(BaseModel):
 
 
 class DocumentData(BaseModel):
-    """古文書・条約・公式記録の蛍光ペン引き演出用ペイロード"""
+    """古文書・条約・契約書・判決文・調査報告書の蛍光ペン引き演出用ペイロード"""
 
     doc_header: str
     doc_year: str
@@ -157,12 +200,42 @@ class CompareData(BaseModel):
     callout_note: str
 
 
+class ChartData(BaseModel):
+    """Ch.2主役: 株価・売上・巨額損失・コスト内訳のダイナミックチャート用ペイロード"""
+
+    chart_type: ChartType
+    headline: str
+    unit_prefix: str
+    start_label: str
+    start_value: str
+    peak_label: str
+    peak_value: str
+    end_label: str
+    end_value: str
+    points: list[float]
+    callout_tag: str
+
+
+class BlueprintData(BaseModel):
+    """Ch.3主役: 設計図グリッド・限界値オーバーロードゲージ・単位誤差比較用ペイロード"""
+
+    diagram_type: BlueprintType
+    headline: str
+    spec_label: str
+    spec_value: str
+    actual_label: str
+    actual_value: str
+    danger_pct: float
+    status_badge: str
+    footnote: str
+
+
 class GeoBeat(BaseModel):
-    """ショート動画の1ビート（約3.2〜4.2秒の高速カット単位）"""
+    """ショート動画の1ビート（約2.4〜3.0秒の高速カット単位）"""
 
     beat_id: int
     tier: BeatTier
-    section: Literal["hook", "evidence", "backstory", "twist", "loop_end"]
+    section: BeatSection
     visual_mode: VisualMode
     transition: TransitionType
     caption_style: CaptionStyle
@@ -178,11 +251,13 @@ class GeoBeat(BaseModel):
     archive_caption: str
     document: DocumentData
     compare: CompareData
+    chart: ChartData
+    blueprint: BlueprintData
     fact_source_note: str
 
 
 class GeoEpisodeScript(BaseModel):
-    """1話分の地図ミステリー台本・演出マスターデータ"""
+    """1話分のマルチチャンネル共通台本・演出・エンゲージメントマスターデータ"""
 
     episode_id: str
     title: str
@@ -193,6 +268,8 @@ class GeoEpisodeScript(BaseModel):
     hook_candidates: list[str]
     loop_bridge_check: str
     used_angles: list[str]
+    comment_prompt_badge: str
+    engagement_comment: str
     beats: list[GeoBeat]
     youtube_description: str
     x_post_caption: str

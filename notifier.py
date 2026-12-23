@@ -1,4 +1,4 @@
-"""Muse司令塔通知・パイプライン状態管理モジュール
+"""Muse司令塔通知・パイプライン状態管理モジュール（マルチチャンネル完全分離対応）
 
 ローカルJSON履歴保存に加え、Gmail SMTP (`local_hostname="localhost"` 必須) 経由で
 スマホ版 Muse (`@muse.ai`) へ視認性の高い「司令塔ブリーフィングカード」を送信する。
@@ -18,20 +18,21 @@ from zoneinfo import ZoneInfo
 import requests
 from dotenv import load_dotenv
 
+from channels import ChannelConfig, get_channel
+
 load_dotenv()
-
-ROOT = Path(__file__).parent
-OUTPUT_DIR = ROOT / "output"
-OUTPUT_DIR.mkdir(exist_ok=True)
-
-STATE_PATH = OUTPUT_DIR / "pipeline_state.json"
-REPORT_PATH = OUTPUT_DIR / "muse_report.json"
-REPORT_HISTORY_PATH = OUTPUT_DIR / "muse_report_history.jsonl"
 
 # クォータ上限によるクリーン一時停止を表す専用終了コード（EX_TEMPFAIL）
 EXIT_QUOTA_PAUSED = 75
 
 JST = timezone(timedelta(hours=9))
+
+
+def _resolve_ch(channel: str | ChannelConfig | None = None) -> ChannelConfig:
+    if isinstance(channel, ChannelConfig):
+        channel.ensure_dirs()
+        return channel
+    return get_channel(channel)
 
 
 def get_next_quota_reset() -> dict:
@@ -56,34 +57,53 @@ def get_next_quota_reset() -> dict:
     }
 
 
-def load_state() -> dict:
-    """現在のパイプライン実行ステージ状態をファイルから読み込む"""
-    if STATE_PATH.exists():
+def load_state(channel: str | ChannelConfig | None = None) -> dict:
+    """指定チャンネルの現在パイプライン実行ステージ状態をファイルから読み込む"""
+    ch = _resolve_ch(channel)
+    state_path = ch.output_dir / "pipeline_state.json"
+    if state_path.exists():
         try:
-            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            return json.loads(state_path.read_text(encoding="utf-8"))
         except Exception:
             return {}
     return {}
 
 
-def save_state(stage: str, status: str, details: dict | None = None) -> dict:
-    """パイプラインの現在ステージと状態をJSONへ保存する"""
+def save_state(
+    stage: str,
+    status: str,
+    details: dict | None = None,
+    channel: str | ChannelConfig | None = None,
+) -> dict:
+    """指定チャンネルのパイプライン現在ステージと状態をJSONへ保存する"""
+    ch = _resolve_ch(channel)
+    state_path = ch.output_dir / "pipeline_state.json"
     now_jst = datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S JST")
     state = {
+        "channel_id": ch.channel_id,
         "updated_at_jst": now_jst,
         "stage": stage,
         "status": status,
         "details": details or {},
     }
-    STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
     return state
 
 
-def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str, data: dict) -> str:
+def format_muse_cockpit_body(
+    event: str,
+    title: str,
+    message: str,
+    now_jst: str,
+    data: dict,
+    ch: ChannelConfig,
+) -> str:
     """スマホのMuseキャンバス上で一目で確認・ワンタップ操作できる司令塔カードを整形する"""
+    series_badge = data.get("series_badge") or ch.series_prefix
     lines = [
         "==========================================",
-        f"🛰️ Muse 司令塔レポート [{event}]",
+        f"🛰️ Muse 司令塔レポート [{ch.display_name} / {event}]",
+        f"チャンネル: {ch.brand_name} ({ch.channel_id}) | {series_badge}",
         f"時刻: {now_jst}",
         "==========================================",
         message,
@@ -94,7 +114,7 @@ def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str,
         durs = data.get("durations") or {}
         yt_s = durs.get("youtube_sec")
         tt_s = durs.get("tiktok_sec")
-        tt_badge = " (1分超収益化OK ✅)" if (isinstance(tt_s, (int, float)) and tt_s >= 60.0) else ""
+        tt_str = f" / TikTok {tt_s}秒" if tt_s else " (YouTube優先モード)"
 
         lines.extend([
             "",
@@ -103,7 +123,7 @@ def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str,
             "------------------------------------------",
             f"タイトル : {data.get('title', title)}",
             f"0秒フック: \"{social.get('hook_line', '')}\"",
-            f"動画尺   : YouTube {yt_s or '-'}秒 / TikTok {tt_s or '-'}秒{tt_badge}",
+            f"動画尺   : YouTube {yt_s or '-'}秒{tt_str}",
         ])
 
         yt = data.get("youtube") or {}
@@ -118,7 +138,7 @@ def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str,
             pmode = yt.get("privacy_mode", "unlisted")
             if pmode == "scheduled":
                 disp_time = yt.get("publish_at_display") or yt.get("publish_at_jst")
-                lines.append(f"状態: ⏰ 米国ゴールデンタイム自動公開予約済")
+                lines.append("状態: ⏰ 米国ゴールデンタイム自動公開予約済")
                 lines.append(f"公開予定: {disp_time}")
                 lines.append("（※問題なければ放置で自動公開されます。停止・修正する場合のみ下のStudioを開いてください）")
             elif pmode == "unlisted":
@@ -132,42 +152,61 @@ def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str,
             if yt.get("studio_url"):
                 lines.append(f"⚙️ YouTube Studio: {yt['studio_url']}")
         else:
-            lines.append(f"状態: 未アップロード ({yt_status}) — `python auth_setup.py` で自動連携できます")
+            lines.append(
+                f"状態: 未アップロード ({yt_status}) — `python auth_setup.py --channel {ch.channel_id}` で自動連携できます"
+            )
+
+        yt_cmt = data.get("youtube_comment") or {}
+        if yt_cmt or social.get("engagement_comment"):
+            lines.extend([
+                "",
+                "------------------------------------------",
+                "💬 [2] 投稿主の議論誘発コメント（視聴維持率＆登録率ブースト）",
+                "------------------------------------------",
+            ])
+            c_st = yt_cmt.get("status", "not_run")
+            if c_st == "posted":
+                lines.append("状態: ✅ YouTube Data API で自動書き込み完了（1件目コメントとして表示中）")
+                lines.append("（※ピン固定したい場合のみ上のStudioリンクから1タップ固定）")
+            elif c_st == "dry_run":
+                lines.append("状態: 🧪 ドライラン（本番時は自動書き込み）")
+            elif c_st == "skipped_scope":
+                lines.append(
+                    f"状態: ⚠️ コメント権限(youtube.force-ssl)未付与のためスキップ — "
+                    f"`python auth_setup.py --channel {ch.channel_id}` の再実行で自動化できます"
+                )
+            elif c_st != "not_run":
+                lines.append(f"状態: {c_st} ({yt_cmt.get('reason', '')})")
+            if social.get("engagement_comment"):
+                lines.append(f"投稿文: {social['engagement_comment']}")
 
         gd = data.get("gdrive_tiktok") or {}
         tt_api = data.get("tiktok") or {}
         tt_st = tt_api.get("status", "")
-        lines.extend([
-            "",
-            "------------------------------------------",
-            "📱 [2] TikTok (1分超え収益化版) 自動配信ステータス",
-            "------------------------------------------",
-        ])
-        if tt_st in ("queued_us_prime", "queued_us_prime_dry_run"):
-            lines.append(f"状態: ⏰ 米国ゴールデンタイム自動投稿キュー待機中")
-            lines.append(f"公開予定: {tt_api.get('publish_at_display', '')}")
-            lines.append("（※放置で上記時刻に GitHub Actions が TikTok へ自動投稿します）")
-        elif tt_st == "uploaded":
-            lines.append(
-                f"状態: 📲 TikTok自動送信完了 (mode={tt_api.get('mode')}, privacy={tt_api.get('privacy_level', 'INBOX')})"
-            )
-            if tt_api.get("note"):
-                lines.append(f"補足: {tt_api['note']}")
-        else:
-            lines.append("状態: Google Drive 経由の手動ワンタップ投稿モード（TikTok API キー設定で完全自動化も可能）")
+        if tt_st and tt_st not in ("disabled_youtube_only", "manual_via_muse_drive"):
+            lines.extend([
+                "",
+                "------------------------------------------",
+                "📱 [3] TikTok 自動配信ステータス",
+                "------------------------------------------",
+            ])
+            if tt_st in ("queued_us_prime", "queued_us_prime_dry_run"):
+                lines.append("状態: ⏰ 米国ゴールデンタイム自動投稿キュー待機中")
+                lines.append(f"公開予定: {tt_api.get('publish_at_display', '')}")
+            elif tt_st == "uploaded":
+                lines.append(
+                    f"状態: 📲 TikTok自動送信完了 (mode={tt_api.get('mode')}, privacy={tt_api.get('privacy_level', 'INBOX')})"
+                )
+                if tt_api.get("note"):
+                    lines.append(f"補足: {tt_api['note']}")
         if gd.get("view_url"):
-            lines.append(f"📥 バックアップ/確認用MP4 (Google Drive): {gd['view_url']}")
-        lines.extend([
-            "",
-            "📋 【TikTok キャプション】",
-            social.get("tiktok_caption", ""),
-        ])
+            lines.append(f"📥 バックアップMP4 (Google Drive): {gd['view_url']}")
 
         if social.get("x_intent_url"):
             lines.extend([
                 "",
                 "------------------------------------------",
-                "𝕏 [3] X (旧Twitter) ワンタップ投稿",
+                "𝕏 [4] X (旧Twitter) ワンタップ投稿",
                 "------------------------------------------",
                 f"🐦 投稿画面を開く: {social['x_intent_url']}",
             ])
@@ -178,7 +217,7 @@ def format_muse_cockpit_body(event: str, title: str, message: str, now_jst: str,
             lines.extend([
                 "",
                 "------------------------------------------",
-                f"📚 [4] 未使用トピック在庫: 残り {rem} 件{warn}",
+                f"📚 [5] 未使用トピック在庫 ({ch.channel_id}): 残り {rem} 件{warn}",
                 "------------------------------------------",
             ])
 
@@ -199,11 +238,13 @@ def send_muse_email(
     now_jst: str,
     data: dict,
     attachments: list[str] | None = None,
+    channel: str | ChannelConfig | None = None,
 ) -> bool:
     """Gmail SMTP経由でMuse専用アドレス（@muse.ai）へ司令塔カードを送信する"""
-    to_addr = os.environ.get("MUSE_EMAIL_TO", "").strip()
-    gmail_user = os.environ.get("GMAIL_USER", "").strip()
-    app_pass = "".join(os.environ.get("GMAIL_APP_PASSWORD", "").split())
+    ch = _resolve_ch(channel)
+    to_addr = ch.get_shared_env("MUSE_EMAIL_TO")
+    gmail_user = ch.get_shared_env("GMAIL_USER")
+    app_pass = "".join(ch.get_shared_env("GMAIL_APP_PASSWORD").split())
 
     if not (to_addr and gmail_user and app_pass):
         return False
@@ -214,10 +255,10 @@ def send_muse_email(
             return False
 
     msg = EmailMessage()
-    msg["Subject"] = f"[GeoMystery/{event}] {title}"
+    msg["Subject"] = f"[{ch.display_name}/{event}] {title}"
     msg["From"] = gmail_user
     msg["To"] = to_addr
-    msg.set_content(format_muse_cockpit_body(event, title, message, now_jst, data))
+    msg.set_content(format_muse_cockpit_body(event, title, message, now_jst, data, ch))
 
     for file_str in attachments or []:
         fp = Path(file_str)
@@ -240,7 +281,7 @@ def send_muse_email(
         ) as server:
             server.login(gmail_user, app_pass)
             server.send_message(msg)
-        print(f"  [Muse Email] 送信完了 -> {to_addr}", flush=True)
+        print(f"  [Muse Email] 送信完了 ({ch.display_name}) -> {to_addr}", flush=True)
         return True
     except Exception as e:
         print(f"  [Muse Email Warning] 送信失敗（ローカル報告ファイルには保存済み）: {e}", flush=True)
@@ -253,11 +294,19 @@ def send_management_report(
     message: str,
     data: dict | None = None,
     attachments: list[str] | None = None,
+    channel: str | ChannelConfig | None = None,
 ) -> None:
     """Muse等の管理システムへ報告（ローカルJSON保存 ＋ Museメール送信 ＋ 任意Webhook）"""
+    ch = _resolve_ch(channel)
+    report_path = ch.output_dir / "muse_report.json"
+    history_path = ch.output_dir / "muse_report_history.jsonl"
+
     now_jst = datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S JST")
-    details = data or {}
+    details = dict(data or {})
+    details.setdefault("channel_id", ch.channel_id)
+    details.setdefault("channel_name", ch.display_name)
     report = {
+        "channel_id": ch.channel_id,
         "event": event,
         "title": title,
         "message": message,
@@ -265,32 +314,29 @@ def send_management_report(
         "data": details,
     }
 
-    # 1. ローカルレポート＆履歴を保存
-    REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    with open(REPORT_HISTORY_PATH, "a", encoding="utf-8") as f:
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    with open(history_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(report, ensure_ascii=False) + "\n")
 
-    print(f"\n[Report -> Management] {event}: {title}", flush=True)
+    print(f"\n[Report -> Management ({ch.display_name})] {event}: {title}", flush=True)
     print(f"  {message}", flush=True)
-    print(f"  Saved to: {REPORT_PATH}", flush=True)
+    print(f"  Saved to: {report_path}", flush=True)
 
-    # 2. Museメール（@muse.ai）へ送信
-    send_muse_email(event, title, message, now_jst, details, attachments=attachments)
+    send_muse_email(event, title, message, now_jst, details, attachments=attachments, channel=ch)
 
-    # 3. Webhook URLが設定されている場合のみ追加送信
-    webhook_url = os.environ.get("MANAGEMENT_WEBHOOK_URL", "").strip()
+    webhook_url = ch.get_shared_env("MANAGEMENT_WEBHOOK_URL")
     if not webhook_url:
         return
 
-    token = os.environ.get("MANAGEMENT_WEBHOOK_TOKEN", "").strip()
+    token = ch.get_shared_env("MANAGEMENT_WEBHOOK_TOKEN")
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
     if "discord.com/api/webhooks" in webhook_url or "discordapp.com/api/webhooks" in webhook_url:
-        payload = {"content": f"**[{event}] {title}**\n{message}\n`{now_jst}`"}
+        payload = {"content": f"**[{ch.display_name}/{event}] {title}**\n{message}\n`{now_jst}`"}
     elif "hooks.slack.com" in webhook_url:
-        payload = {"text": f"*[{event}] {title}*\n{message} ({now_jst})"}
+        payload = {"text": f"*[{ch.display_name}/{event}] {title}*\n{message} ({now_jst})"}
     else:
         payload = report
 
@@ -299,42 +345,41 @@ def send_management_report(
         res.raise_for_status()
         print("  [Webhook] 送信完了", flush=True)
     except Exception as e:
-        print(f"  [Webhook Warning] 送信失敗（ローカル報告ファイルには保存済み）: {e}", flush=True)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Muse司令塔メール疎通テスト")
-    parser.add_argument("--test", action="store_true", help="テスト用の司令塔ブリーフィングカードをMuseへ送信する")
-    args = parser.parse_args()
-
-    if args.test:
-        send_management_report(
-            event="cockpit_test",
-            title="Muse司令塔 接続テスト完了",
-            message="自動投稿パイプラインから Muse (@muse.ai) へのブリーフィング通知が正常に機能しています。",
-            data={
-                "title": "The Only Land on Earth No Country Wants",
-                "durations": {"youtube_sec": 41.8, "tiktok_sec": 66.5},
-                "youtube": {
-                    "status": "dry_run",
-                    "privacy_mode": "scheduled",
-                    "publish_at_jst": "2026-12-08 21:00 JST",
-                    "watch_url": "https://youtube.com/shorts/TEST_PREVIEW",
-                    "studio_url": "https://studio.youtube.com/video/TEST_PREVIEW/edit",
-                },
-                "gdrive_tiktok": {
-                    "status": "dry_run",
-                    "view_url": "https://drive.google.com/file/d/TEST_DRIVE_FILE/view",
-                },
-                "social_pack": {
-                    "hook_line": "There is ONE patch of free land on Earth that literally NO country wants.",
-                    "tiktok_caption": "There is ONE patch of free land on Earth that literally NO country wants.\n\n#geography #history #mapmystery #didyouknow",
-                    "x_intent_url": "https://x.com/intent/post?text=There%20is%20ONE%20patch%20of%20free%20land%20on%20Earth",
-                },
-                "remaining_topics": 15,
-            },
-        )
+        print(f"  [Webhook Warning] 送信失敗: {e}", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Muse司令塔への通知接続テスト")
+    parser.add_argument("--channel", type=str, default=None, help="対象チャンネルID")
+    parser.add_argument("--test", action="store_true", help="テスト用司令塔ブリーフィングカードを送信する")
+    args = parser.parse_args()
+
+    ch_cfg = get_channel(args.channel)
+    if args.test:
+        send_management_report(
+            event="cockpit_test",
+            title=f"Muse司令塔 接続テスト完了 ({ch_cfg.display_name})",
+            message=f"チャンネル `{ch_cfg.channel_id}` からの通知接続が正常に機能しています。",
+            data={
+                "title": f"{ch_cfg.brand_name} Sample Episode",
+                "series_badge": f"{ch_cfg.series_prefix} #01",
+                "durations": {"youtube_sec": 40.2},
+                "youtube": {
+                    "status": "dry_run",
+                    "privacy_mode": "scheduled",
+                    "publish_at_display": f"Today {ch_cfg.weekday_publish_et} ET",
+                    "watch_url": "https://youtube.com/shorts/TEST_PREVIEW",
+                    "studio_url": "https://studio.youtube.com/video/TEST_PREVIEW/edit",
+                },
+                "youtube_comment": {"status": "dry_run"},
+                "social_pack": {
+                    "hook_line": "Sample scroll-stopping hook line.",
+                    "engagement_comment": "Be honest — A or B? Drop your vote below!",
+                    "x_intent_url": "https://x.com/intent/post?text=Test",
+                },
+                "remaining_topics": 10,
+            },
+            channel=ch_cfg,
+        )
+    else:
+        print(json.dumps(load_state(ch_cfg), indent=2, ensure_ascii=False))

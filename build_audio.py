@@ -29,6 +29,7 @@ import soundfile as sf
 from dotenv import load_dotenv
 from scipy import signal
 
+from channels import ChannelConfig, get_channel
 from notifier import EXIT_QUOTA_PAUSED, get_next_quota_reset, save_state, send_management_report
 
 load_dotenv()
@@ -39,14 +40,10 @@ OUTPUT_DIR = ROOT / "output"
 AUDIO_DIR = OUTPUT_DIR / "audio"
 CACHE_DIR = OUTPUT_DIR / "audio_cache_v3"
 
-AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-
 API_KEY = os.environ.get("GEMINI_API_KEY")
 PRIMARY_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip()
 TTS_DELAY_SEC = float(os.environ.get("GEMINI_TTS_DELAY_SEC", "21.0"))
 NARRATOR_VOICE = os.environ.get("GEMINI_NARRATOR_VOICE", "Orus").strip() or "Orus"
-# 人気動画の疾走感を維持するため 1.14x 高速テンポへ完全固定（引き伸ばし用の減速は行わない）
 TEMPO_SPEED = float(os.environ.get("NARRATION_TEMPO", "1.14"))
 MIN_TIKTOK_DURATION_MS = int(os.environ.get("MIN_VIDEO_DURATION_MS", "61800"))
 MAX_BEATS_PER_BATCH = 5
@@ -579,6 +576,11 @@ def assemble_variant_timeline(
     full_wave = np.concatenate(full_audio_chunks) if full_audio_chunks else np.zeros(sample_rate, dtype=np.float32)
 
     timeline = {
+        "channel_id": script.get("channel_id", "geo_mystery"),
+        "channel_display_name": script.get("channel_display_name", "GeoMystery"),
+        "series_badge": script.get("series_badge", ""),
+        "font_profile": script.get("font_profile", "geo"),
+        "split_badge_label": script.get("split_badge_label", "GEO-SYNC SPLIT"),
         "episode_id": script["episode_id"],
         "variant": variant_name,
         "title": script["title"],
@@ -586,6 +588,8 @@ def assemble_variant_timeline(
         "region_label": script["region_label"],
         "visual_theme": script["visual_theme"],
         "bgm_mood": script["bgm_mood"],
+        "comment_prompt_badge": script.get("comment_prompt_badge", ""),
+        "engagement_comment": script.get("engagement_comment", ""),
         "loop_bridge_check": script.get("loop_bridge_check", ""),
         "youtube_description": script.get("youtube_description", ""),
         "x_post_caption": script.get("x_post_caption", ""),
@@ -631,7 +635,16 @@ def select_tiktok_beats(
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    global API_KEY, OUTPUT_DIR, AUDIO_DIR, CACHE_DIR, NARRATOR_VOICE, TEMPO_SPEED
+
+    parser = argparse.ArgumentParser(description="Step 2: マルチチャンネル対応 Gemini TTS 音声合成")
+    parser.add_argument("--channel", type=str, default=None, help="対象チャンネルID")
+    parser.add_argument(
+        "--target",
+        choices=["youtube", "all"],
+        default=None,
+        help="youtube=YouTube用sharedビートのみ合成(TTS枠25%節約) / all=TikTok拡張版含め全ビート合成",
+    )
     parser.add_argument(
         "--allow-kokoro-fallback",
         action="store_true",
@@ -639,22 +652,49 @@ def main():
     )
     args = parser.parse_args()
 
+    ch = get_channel(args.channel)
+    OUTPUT_DIR = ch.output_dir
+    AUDIO_DIR = OUTPUT_DIR / "audio"
+    CACHE_DIR = OUTPUT_DIR / "audio_cache_v3"
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+    API_KEY = ch.get_shared_env("GEMINI_API_KEY").strip('"').strip("'")
+    # チャンネル固有ボイス・話速を適用（明示的なチャンネル別環境変数があれば優先）
+    NARRATOR_VOICE = ch.get_isolated_env("GEMINI_NARRATOR_VOICE") or ch.default_voice
+    tempo_env = ch.get_isolated_env("NARRATION_TEMPO")
+    TEMPO_SPEED = float(tempo_env) if tempo_env else ch.default_tempo
+    tone_styles = ch.tone_styles
+
+    # YouTube集中運用時は shared ビートのみ音声合成して無料TTS枠を大幅節約（all指定でTikTok拡張版も同時生成）
+    render_target = (args.target or os.environ.get("RENDER_TARGET", "youtube")).strip().lower()
+    if render_target not in ("youtube", "all"):
+        render_target = "youtube"
+
     script_path = OUTPUT_DIR / "script.json"
     if not script_path.exists():
-        raise FileNotFoundError("output/script.json が見つかりません。先に debate_engine.py を実行してください。")
+        raise FileNotFoundError(f"{script_path} が見つかりません。先に debate_engine.py --channel {ch.channel_id} を実行してください。")
     if not API_KEY:
-        raise RuntimeError("GEMINI_API_KEY が .env に設定されていません。")
+        raise RuntimeError(f"GEMINI_API_KEY が未設定です (channel={ch.channel_id})")
 
     script = json.loads(script_path.read_text(encoding="utf-8"))
     episode_id = script["episode_id"]
     kokoro_fb = KokoroFallback()
     ffmpeg_bin = find_ffmpeg()
 
+    source_beats = script["beats"]
+    if render_target == "youtube":
+        active_beats = [b for b in source_beats if b.get("tier", "shared") == "shared"]
+        if len(active_beats) < 3:
+            active_beats = list(source_beats)
+    else:
+        active_beats = list(source_beats)
+
     prepared_beats: list[dict] = []
-    for beat in script["beats"]:
+    for beat in active_beats:
         b = dict(beat)
         tone = b.get("narration_tone", "analytical_fast")
-        b["_full_style"] = TONE_STYLES.get(tone, TONE_STYLES["analytical_fast"])
+        b["_full_style"] = tone_styles.get(tone, tone_styles["analytical_fast"])
         prepared_beats.append(b)
 
     batches: list[tuple[str, list[dict]]] = []
@@ -663,13 +703,13 @@ def main():
         batches.append((f"part#{(i // MAX_BEATS_PER_BATCH) + 1}", chunk))
 
     print(
-        f"[1/3] Narrator Batch TTS Plan: {len(prepared_beats)} beats -> {len(batches)} batches "
+        f"[1/3] [{ch.display_name}] Narrator Batch TTS Plan ({render_target} mode): {len(prepared_beats)} beats -> {len(batches)} batches "
         f"(Voice: {NARRATOR_VOICE}, Tempo: {TEMPO_SPEED}x)",
         flush=True,
     )
     print(f"      Model chain: {' -> '.join(TTS_MODEL_CHAIN)}", flush=True)
 
-    save_state("audio", "running", {"episode_id": episode_id, "total_batches": len(batches)})
+    save_state("audio", "running", {"episode_id": episode_id, "total_batches": len(batches), "target": render_target}, channel=ch)
 
     exhausted_models: set[str] = set()
     beat_audio_map: dict[int, tuple[np.ndarray, int, str, str]] = {}
@@ -763,7 +803,7 @@ def main():
                     "exhausted_models": sorted(exhausted_models),
                     **reset_info,
                 }
-                save_state("audio", "paused_quota", details)
+                save_state("audio", "paused_quota", details, channel=ch)
                 send_management_report(
                     event="quota_paused",
                     title=f"日次利用枠到達のため一時停止 ({len(completed_labels)}/{len(batches)}完了)",
@@ -773,6 +813,7 @@ def main():
                         f"次回再開予定: {reset_info['resume_after_jst']}（残り: {', '.join(remaining_labels)}）"
                     ),
                     data=details,
+                    channel=ch,
                 )
                 sys.exit(EXIT_QUOTA_PAUSED)
 
@@ -789,7 +830,7 @@ def main():
         old_wav.unlink()
 
     sample_rate = TARGET_SR
-    for beat in script["beats"]:
+    for beat in active_beats:
         bid = beat["beat_id"]
         samples, sr, _, _ = beat_audio_map[bid]
         sample_rate = sr
@@ -799,20 +840,14 @@ def main():
         wps = len(strip_vocal_tags(beat["line"]).split()) / max(0.1, sp_ms / 1000.0)
         tier_lbl = beat.get("tier", "shared")
         print(
-            f"  Beat {bid:02d} [{tier_lbl:14s} | {beat['visual_mode']:18s}] -> {sp_ms:4d}ms ({wps:.1f} wps)",
+            f"  Beat {bid:02d} [{tier_lbl:14s} | {beat['visual_mode']:19s}] -> {sp_ms:4d}ms ({wps:.1f} wps)",
             flush=True,
         )
 
-    print("[2/3] Assembling Dual-Cut timelines (YouTube ~42s + TikTok 1min+) at 1.14x speed...", flush=True)
-    yt_beats = [b for b in script["beats"] if b.get("tier", "shared") == "shared"]
+    print(f"[2/3] Assembling timeline ({render_target} mode) at {TEMPO_SPEED}x speed...", flush=True)
+    yt_beats = [b for b in active_beats if b.get("tier", "shared") == "shared"]
     if len(yt_beats) < 3:
-        yt_beats = list(script["beats"])
-    tt_beats, used_reserve = select_tiktok_beats(script["beats"], beat_audio_map, MIN_TIKTOK_DURATION_MS)
-    if used_reserve > 0:
-        print(
-            f"  [TikTok Reserve] テンポ(1.14x)を一切落とさず1分超を確実にするため予備ボーナスカット({used_reserve}個)を自動編入しました。",
-            flush=True,
-        )
+        yt_beats = list(active_beats)
 
     tl_youtube, wav_youtube, sr_yt = assemble_variant_timeline(
         script=script,
@@ -821,35 +856,50 @@ def main():
         variant_name="youtube",
         min_target_ms=0,
     )
-    tl_tiktok, wav_tiktok, sr_tt = assemble_variant_timeline(
-        script=script,
-        selected_beats=tt_beats,
-        beat_audio_map=beat_audio_map,
-        variant_name="tiktok",
-        min_target_ms=MIN_TIKTOK_DURATION_MS,
-    )
-
     sf.write(AUDIO_DIR / "preview_youtube.wav", wav_youtube, sr_yt, subtype="PCM_16")
-    sf.write(AUDIO_DIR / "preview_tiktok.wav", wav_tiktok, sr_tt, subtype="PCM_16")
-    # Studio確認・後方互換用のデフォルトにはフル尺(TikTok版)を同期
-    sf.write(AUDIO_DIR / "preview_full.wav", wav_tiktok, sr_tt, subtype="PCM_16")
-
     (OUTPUT_DIR / "timeline_youtube.json").write_text(
         json.dumps(tl_youtube, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    (OUTPUT_DIR / "timeline_tiktok.json").write_text(
-        json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    (OUTPUT_DIR / "timeline.json").write_text(
-        json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
 
     yt_sec = tl_youtube["total_duration_ms"] / 1000.0
-    tt_sec = tl_tiktok["total_duration_ms"] / 1000.0
     yt_words = sum(len(b["display_line"].split()) for b in tl_youtube["beats"])
-    tt_words = sum(len(b["display_line"].split()) for b in tl_tiktok["beats"])
     yt_wpm = yt_words / max(0.1, yt_sec / 60.0)
-    tt_wpm = tt_words / max(0.1, tt_sec / 60.0)
+
+    tt_sec = None
+    used_reserve = 0
+    if render_target == "all":
+        tt_beats, used_reserve = select_tiktok_beats(active_beats, beat_audio_map, MIN_TIKTOK_DURATION_MS)
+        if used_reserve > 0:
+            print(
+                f"  [TikTok Reserve] テンポを落とさず1分超を確実にするため予備ボーナスカット({used_reserve}個)を自動編入しました。",
+                flush=True,
+            )
+        tl_tiktok, wav_tiktok, sr_tt = assemble_variant_timeline(
+            script=script,
+            selected_beats=tt_beats,
+            beat_audio_map=beat_audio_map,
+            variant_name="tiktok",
+            min_target_ms=MIN_TIKTOK_DURATION_MS,
+        )
+        sf.write(AUDIO_DIR / "preview_tiktok.wav", wav_tiktok, sr_tt, subtype="PCM_16")
+        sf.write(AUDIO_DIR / "preview_full.wav", wav_tiktok, sr_tt, subtype="PCM_16")
+        (OUTPUT_DIR / "timeline_tiktok.json").write_text(
+            json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        (OUTPUT_DIR / "timeline.json").write_text(
+            json.dumps(tl_tiktok, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        tt_sec = tl_tiktok["total_duration_ms"] / 1000.0
+    else:
+        # YouTube専用モード時はデフォルト timeline.json / preview_full.wav に YouTube マスターを同期
+        sf.write(AUDIO_DIR / "preview_full.wav", wav_youtube, sr_yt, subtype="PCM_16")
+        (OUTPUT_DIR / "timeline.json").write_text(
+            json.dumps(tl_youtube, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        # 旧TikTok用ファイルが残っていれば混同防止のため除去
+        for stale in (OUTPUT_DIR / "timeline_tiktok.json", AUDIO_DIR / "preview_tiktok.wav"):
+            if stale.exists():
+                stale.unlink()
 
     save_state(
         "audio",
@@ -857,18 +907,22 @@ def main():
         {
             "episode_id": episode_id,
             "title": script["title"],
+            "target": render_target,
+            "voice": NARRATOR_VOICE,
+            "tempo": TEMPO_SPEED,
             "youtube_duration_sec": round(yt_sec, 2),
-            "tiktok_duration_sec": round(tt_sec, 2),
+            "tiktok_duration_sec": round(tt_sec, 2) if tt_sec is not None else None,
             "used_tiktok_reserve": used_reserve,
             "stats": stats,
         },
+        channel=ch,
     )
 
     print(
-        f"[3/3] Done! (1.14x Fixed High-Speed Dual Master)\n"
+        f"[3/3] Done! [{ch.display_name}] ({TEMPO_SPEED}x Voice={NARRATOR_VOICE})\n"
         f"      -> YouTube Cut : {yt_sec:.2f}s ({tl_youtube['total_frames']} frames, {len(yt_beats)} beats, {yt_wpm:.1f} WPM)\n"
-        f"      -> TikTok Cut  : {tt_sec:.2f}s ({tl_tiktok['total_frames']} frames, {len(tt_beats)} beats, {tt_wpm:.1f} WPM, reserve=+{used_reserve})\n"
-        f"      -> Stats       : {stats}",
+        + (f"      -> TikTok Cut  : {tt_sec:.2f}s (reserve=+{used_reserve})\n" if tt_sec is not None else "      -> TikTok Cut  : skipped (youtube-only mode)\n")
+        + f"      -> Stats       : {stats}",
         flush=True,
     )
 

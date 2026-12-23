@@ -310,3 +310,155 @@ export const YouTubeBannerTitle: React.FC<BannerProps> = ({
         </AbsoluteFill>
     );
 };
+
+/** Ch.2 (Vault & Loophole) シンボルマーク：金庫リング＋急落チャート矢印 */
+const VaultMark: React.FC<{ size: number }> = ({ size }) => (
+    <svg width={size} height={size} viewBox="0 0 512 512" fill="none">
+        <circle cx="256" cy="256" r="184" stroke="#10B981" strokeWidth="20" strokeOpacity="0.88" />
+        <circle cx="256" cy="256" r="144" stroke="#34D399" strokeWidth="6" strokeDasharray="16 14" strokeOpacity="0.55" />
+        <polyline
+            points="128,312 196,246 252,272 318,176 382,326"
+            stroke="#EF4444"
+            strokeWidth="22"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        />
+        <circle cx="318" cy="176" r="18" fill="#FACC15" stroke="#070B09" strokeWidth="6" />
+        <circle cx="382" cy="326" r="20" fill="#EF4444" stroke="#FFFFFF" strokeWidth="6" />
+    </svg>
+);
+
+export const VaultLoopholeIcon: React.FC = () => (
+    <AbsoluteFill
+        style={{
+            background: "radial-gradient(circle at 38% 34%, #102A1E 0%, #070B09 74%, #030605 100%)",
+            alignItems: "center",
+            justifyContent: "center",
+        }}
+    >
+        <VaultMark size={640} />
+    </AbsoluteFill>
+);
+
+export const VaultLoopholeBanner: React.FC<BannerProps> = ({
+    headline = "VAULT & LOOPHOLE",
+    subline = "CORPORATE DOWNFALLS, MONEY TRAPS & LEGAL BACKFIRES",
+}) => (
+    <AbsoluteFill
+        style={{
+            background: "radial-gradient(circle at 50% 45%, #122B20 0%, #070B09 78%)",
+            alignItems: "center",
+            justifyContent: "center",
+        }}
+    >
+        <CaptionFontLoader />
+        <div style={{ display: "flex", alignItems: "center", gap: 46 }}>
+            <VaultMark size={184} />
+            <div>
+                <div
+                    style={{
+                        fontFamily: '"Oswald", "Montserrat", sans-serif',
+                        fontWeight: 700,
+                        fontSize: 88,
+                        letterSpacing: "0.08em",
+                        color: "#F8FAFC",
+                        lineHeight: 1.02,
+                    }}
+                >
+                    {headline}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 14 }}>
+                    <div style={{ width: 40, height: 4, background: "#10B981" }} />
+                    <div
+                        style={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: 22,
+                            fontWeight: 700,
+                            letterSpacing: "0.18em",
+                            color: "#34D399",
+                        }}
+                    >
+                        {subline}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </AbsoluteFill>
+);
+
+/** Ch.3 (Edge of Failure) シンボルマーク：青焼きクロスヘア＋限界警告デルタ */
+const FailureMark: React.FC<{ size: number }> = ({ size }) => (
+    <svg width={size} height={size} viewBox="0 0 512 512" fill="none">
+        <circle cx="256" cy="256" r="184" stroke="#38BDF8" strokeWidth="14" strokeOpacity="0.7" />
+        <line x1="256" y1="48" x2="256" y2="464" stroke="#38BDF8" strokeWidth="4" strokeOpacity="0.32" />
+        <line x1="48" y1="256" x2="464" y2="256" stroke="#38BDF8" strokeWidth="4" strokeOpacity="0.32" />
+        <polygon
+            points="256,112 396,356 116,356"
+            stroke="#F97316"
+            strokeWidth="22"
+            strokeLinejoin="round"
+            fill="rgba(249, 115, 22, 0.16)"
+        />
+        <line x1="256" y1="192" x2="256" y2="274" stroke="#F8FAFC" strokeWidth="22" strokeLinecap="round" />
+        <circle cx="256" cy="316" r="14" fill="#FACC15" />
+    </svg>
+);
+
+export const EdgeFailureIcon: React.FC = () => (
+    <AbsoluteFill
+        style={{
+            background: "radial-gradient(circle at 40% 35%, #0D3566 0%, #071A33 72%, #040E1D 100%)",
+            alignItems: "center",
+            justifyContent: "center",
+        }}
+    >
+        <FailureMark size={640} />
+    </AbsoluteFill>
+);
+
+export const EdgeFailureBanner: React.FC<BannerProps> = ({
+    headline = "EDGE OF FAILURE",
+    subline = "ENGINEERING DISASTERS, SPACE RESCUES & EXTREME SURVIVAL",
+}) => (
+    <AbsoluteFill
+        style={{
+            background: "radial-gradient(circle at 50% 45%, #0D3566 0%, #071A33 78%)",
+            alignItems: "center",
+            justifyContent: "center",
+        }}
+    >
+        <CaptionFontLoader />
+        <div style={{ display: "flex", alignItems: "center", gap: 46 }}>
+            <FailureMark size={184} />
+            <div>
+                <div
+                    style={{
+                        fontFamily: '"Bebas Neue", "Montserrat", sans-serif',
+                        fontWeight: 700,
+                        fontSize: 108,
+                        letterSpacing: "0.1em",
+                        color: "#F0F9FF",
+                        lineHeight: 0.96,
+                    }}
+                >
+                    {headline}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 12 }}>
+                    <div style={{ width: 40, height: 4, background: "#F97316" }} />
+                    <div
+                        style={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: 22,
+                            fontWeight: 700,
+                            letterSpacing: "0.16em",
+                            color: "#BAE6FD",
+                        }}
+                    >
+                        {subline}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </AbsoluteFill>
+);
+

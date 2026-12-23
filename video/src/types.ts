@@ -1,5 +1,5 @@
 /**
- * V3 共通型定義（output/timeline.json と完全同期）
+ * V5 マルチチャンネル共通型定義（output/timeline.json と完全同期）
  */
 
 export type VisualMode =
@@ -9,10 +9,13 @@ export type VisualMode =
     | "split_dual_view"
     | "document_highlight"
     | "archive_collage"
-    | "scale_compare";
+    | "scale_compare"
+    | "financial_chart"
+    | "telemetry_blueprint";
 
 export type TransitionType = "whip_zoom" | "whip_pan" | "split_wipe" | "impact_cut";
 export type CaptionStyle = "lower_focus" | "center_impact";
+export type FontProfile = "geo" | "finance" | "science";
 
 export interface CustomShape {
     name: string;
@@ -90,6 +93,32 @@ export interface CompareData {
     callout_note: string;
 }
 
+export interface ChartData {
+    chart_type: "none" | "crash_line" | "spike_line" | "cost_breakdown";
+    headline: string;
+    unit_prefix: string;
+    start_label: string;
+    start_value: string;
+    peak_label: string;
+    peak_value: string;
+    end_label: string;
+    end_value: string;
+    points: number[];
+    callout_tag: string;
+}
+
+export interface BlueprintData {
+    diagram_type: "none" | "stress_gauge" | "unit_mismatch" | "countdown_failure" | "survival_vitals";
+    headline: string;
+    spec_label: string;
+    spec_value: string;
+    actual_label: string;
+    actual_value: string;
+    danger_pct: number;
+    status_badge: string;
+    footnote: string;
+}
+
 export interface WordTiming {
     word: string;
     start_ms: number;
@@ -98,7 +127,7 @@ export interface WordTiming {
 
 export interface GeoBeat {
     beat_id: number;
-    section: "hook" | "evidence" | "backstory" | "twist" | "loop_end";
+    section: "hook" | "evidence" | "backstory" | "twist" | "human_story" | "loop_end";
     visual_mode: VisualMode;
     transition?: TransitionType;
     caption_style?: CaptionStyle;
@@ -115,6 +144,8 @@ export interface GeoBeat {
     archive_caption: string;
     document?: DocumentData;
     compare: CompareData;
+    chart?: ChartData;
+    blueprint?: BlueprintData;
     start_ms: number;
     end_ms: number;
     start_frame: number;
@@ -124,12 +155,19 @@ export interface GeoBeat {
 }
 
 export interface GeoTimelineData {
+    channel_id?: string;
+    channel_display_name?: string;
+    series_badge?: string;
+    font_profile?: FontProfile;
+    split_badge_label?: string;
     episode_id: string;
     title: string;
     hook_badge: string;
     region_label: string;
     visual_theme: string;
     bgm_mood: string;
+    comment_prompt_badge?: string;
+    engagement_comment?: string;
     topic_geo_meta: TopicGeoMeta;
     media_manifest: MediaAsset[];
     fps: number;

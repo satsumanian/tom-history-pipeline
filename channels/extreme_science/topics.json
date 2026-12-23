@@ -1,0 +1,273 @@
+[
+  {
+    "id": "mars_climate_orbiter_metric_bug",
+    "category": "unit_conversion_disaster",
+    "region_label": "NASA JPL / MARS ORBIT",
+    "preferred_theme": "orbital_void",
+    "preferred_bgm": "telemetry_pulse",
+    "center_lat": 34.2,
+    "center_lon": -118.17,
+    "default_zoom": 5.5,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Mars Climate Orbiter"
+    ],
+    "media_queries": [
+      "Mars Climate Orbiter NASA",
+      "Mars planet atmosphere NASA",
+      "NASA Jet Propulsion Laboratory control room"
+    ],
+    "hook_paradox": "ONE missing unit conversion literally vaporized a $327 million NASA spacecraft at Mars.",
+    "comparison_anchor": "One software file used pound-seconds while NASA expected newton-seconds—a 4.45x mismatch.",
+    "locked_payoff": "Contractor Lockheed Martin delivered thruster software outputting Imperial units, while NASA's navigation system read those numbers as Metric, pushing the probe 100 kilometers too low into Mars' atmosphere.",
+    "human_wildcard": "Navigation engineers actually noticed the spacecraft drifting off course weeks before arrival and flagged weird trajectory numbers, but management dismissed their emails until the probe burned up on September 23, 1999.",
+    "debate_seed": "Who deserves more blame for the $327M Mars crash: the contractor who ignored the metric spec, or NASA for never testing the units?",
+    "used": false
+  },
+  {
+    "id": "citicorp_center_secret_weld",
+    "category": "structural_crisis",
+    "region_label": "MANHATTAN, NEW YORK",
+    "preferred_theme": "blueprint_cyan",
+    "preferred_bgm": "structural_warning",
+    "center_lat": 40.76,
+    "center_lon": -73.97,
+    "default_zoom": 6.2,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Citicorp Center engineering crisis"
+    ],
+    "media_queries": [
+      "Citigroup Center New York skyscraper",
+      "Manhattan skyline Midtown",
+      "Steel beam welding construction"
+    ],
+    "hook_paradox": "ONE phone call from a college student revealed this finished New York skyscraper was about to collapse.",
+    "comparison_anchor": "The 59-story tower stood on four stilts 114 feet above a church—and a 70 mph storm could topple it.",
+    "locked_payoff": "During construction, contractors swapped welded steel joints for cheaper bolted joints, and nobody checked how 45-degree diagonal quartering winds multiplied force across the building's diagonal braces.",
+    "human_wildcard": "Chief engineer William LeMessurier secretly warned Citicorp, and as Hurricane Ella aimed straight at New York in August 1978, crews silently welded 2-inch steel plates over 200 joints every single night while office workers knew nothing for 17 years.",
+    "debate_seed": "Should engineers have evacuated Midtown Manhattan immediately, or was secretly welding the tower at night the smarter call?",
+    "used": false
+  },
+  {
+    "id": "biosphere_2_oxygen_mystery",
+    "category": "experiment_anomaly",
+    "region_label": "ORACLE, ARIZONA DESERT",
+    "preferred_theme": "lab_sterile",
+    "preferred_bgm": "deep_frontier",
+    "center_lat": 32.58,
+    "center_lon": -110.85,
+    "default_zoom": 5.8,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Biosphere 2"
+    ],
+    "media_queries": [
+      "Biosphere 2 Arizona glass dome",
+      "Biosphere 2 interior rainforest",
+      "Arizona desert landscape"
+    ],
+    "hook_paradox": "Eight humans locked themselves inside a sealed glass world for two years—and the oxygen mysteriously vanished.",
+    "comparison_anchor": "Oxygen plunged from 21 percent down to 14.5 percent—like living at 13,400 feet altitude.",
+    "locked_payoff": "Microbes in the overly rich compost soil ate oxygen and breathed out carbon dioxide, and instead of plants recycling that CO2 back into oxygen, the dome's unsealed fresh concrete walls chemically absorbed it.",
+    "human_wildcard": "Starving and dizzy from thin air, the crew split into two bitter warring factions who stopped speaking to each other, and organizers had to secretly pump liquid oxygen inside after 16 months to keep them alive.",
+    "debate_seed": "Would you sign up to live inside a sealed Mars dome for 2 years with 7 strangers if oxygen started dropping?",
+    "used": false
+  },
+  {
+    "id": "hyatt_regency_walkway_bolt",
+    "category": "structural_crisis",
+    "region_label": "KANSAS CITY, MISSOURI",
+    "preferred_theme": "hazard_amber",
+    "preferred_bgm": "structural_warning",
+    "center_lat": 39.08,
+    "center_lon": -94.58,
+    "default_zoom": 5.8,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Hyatt Regency walkway collapse"
+    ],
+    "media_queries": [
+      "Hyatt Regency Kansas City building",
+      "Steel box beam engineering diagram",
+      "Structural bolt nut hardware"
+    ],
+    "hook_paradox": "Switching ONE steel rod into TWO rods silently doubled the load and caused America's deadliest structural failure.",
+    "comparison_anchor": "That single nut on the fourth-floor beam ended up holding 200 percent of its designed limit.",
+    "locked_payoff": "The original blueprint hung the fourth and second-floor skywalks on ONE continuous threaded rod; to avoid threading 40-foot rods, fabricators split it into two offset rods, dumping the lower bridge's entire weight onto the upper nut.",
+    "human_wildcard": "When the fabricator phoned the engineering firm to approve the 'tiny' shortcut in 1979, engineers okayed it without running a single calculation; the tragedy permanently changed engineering ethics law across the United States.",
+    "debate_seed": "How many disasters happen just because someone assumed a 'tiny shortcut' didn't need double-checking?",
+    "used": false
+  },
+  {
+    "id": "salyut_7_frozen_rescue",
+    "category": "space_emergency",
+    "region_label": "LOW EARTH ORBIT, 1985",
+    "preferred_theme": "orbital_void",
+    "preferred_bgm": "deep_frontier",
+    "center_lat": 45.96,
+    "center_lon": 63.3,
+    "default_zoom": 4.8,
+    "primary_countries": ["Kazakhstan", "Russia"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Salyut 7",
+      "Soyuz T-13"
+    ],
+    "media_queries": [
+      "Salyut 7 space station orbit",
+      "Soyuz spacecraft docking orbit",
+      "Baikonur Cosmodrome rocket launch"
+    ],
+    "hook_paradox": "Two astronauts were ordered to catch and revive a dead, frozen, spinning space station completely by hand.",
+    "comparison_anchor": "The 20-ton station tumbled in darkness at minus 4 degrees Fahrenheit with zero radar lock.",
+    "locked_payoff": "In February 1985, a tiny voltage sensor short-circuited Salyut 7's batteries, freezing its pipes solid and spinning it out of control as it threatened to crash back onto Earth.",
+    "human_wildcard": "Vladimir Dzhanibekov and Viktor Savinykh flew a stripped-down Soyuz using a handheld laser rangefinder, matched the station's spin by eye, wore winter fur hats inside the frozen hull, and jump-started its solar panels with wire jumpers.",
+    "debate_seed": "Is docking manually onto a dead tumbling space station in total darkness the gutsiest rescue in space history?",
+    "used": false
+  },
+  {
+    "id": "tacoma_narrows_wind_resonance",
+    "category": "structural_crisis",
+    "region_label": "WASHINGTON STATE, 1940",
+    "preferred_theme": "blueprint_cyan",
+    "preferred_bgm": "structural_warning",
+    "center_lat": 47.27,
+    "center_lon": -122.55,
+    "default_zoom": 6.0,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Tacoma Narrows Bridge (1940)"
+    ],
+    "media_queries": [
+      "Tacoma Narrows Bridge collapse 1940",
+      "Galloping Gertie suspension bridge",
+      "Suspension bridge cables engineering"
+    ],
+    "hook_paradox": "A gentle 42 mph breeze twisted this brand-new steel suspension bridge like a rubber ribbon.",
+    "comparison_anchor": "It was the world's third-longest suspension bridge, yet its road deck was just 8 feet thick.",
+    "locked_payoff": "To save money, designers replaced open wind-passing trusses with solid flat steel girders that trapped air, triggering violent aeroelastic flutter that twisted the concrete deck 35 degrees back and forth.",
+    "human_wildcard": "Drivers loved the roller-coaster bounce so much they nicknamed it 'Galloping Gertie' until November 7, 1940, when a reporter had to crawl off the violently snapping deck on his hands and knees moments before it plunged into Puget Sound.",
+    "debate_seed": "If a bridge bounced up and down like a roller coaster while you drove on it, would you cross it or turn around immediately?",
+    "used": false
+  },
+  {
+    "id": "alvarenga_438_days_adrift",
+    "category": "extreme_survival",
+    "region_label": "PACIFIC OCEAN / 6,700 MILES",
+    "preferred_theme": "orbital_void",
+    "preferred_bgm": "deep_frontier",
+    "center_lat": 14.8,
+    "center_lon": -125.0,
+    "default_zoom": 3.8,
+    "primary_countries": ["Mexico", "Marshall Islands"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "José Salvador Alvarenga"
+    ],
+    "media_queries": [
+      "Open Pacific Ocean fishing boat",
+      "Marshall Islands atoll aerial view",
+      "Ebon Atoll Marshall Islands"
+    ],
+    "hook_paradox": "This fisherman drifted across 6,700 miles of open ocean for 438 days—and nobody believed he survived.",
+    "comparison_anchor": "He left Mexico for a 2-day fishing trip and washed ashore in the Marshall Islands 14 months later.",
+    "locked_payoff": "A five-day storm killed his boat's engine and ripped off its radio in 2012, dragging the 23-foot open skiff straight into the North Equatorial Current across the emptiest stretch of the Pacific.",
+    "human_wildcard": "José Salvador Alvarenga survived by catching raw fish, sea turtles, and birds bare-handed while drinking rainwater and turtle blood; when he crawled onto Ebon Atoll in 2014, investigators verified his story using ocean drift models.",
+    "debate_seed": "Could you mentally survive 438 days alone in an open fishing boat with zero phone, zero engine, and endless ocean?",
+    "used": false
+  },
+  {
+    "id": "gimli_glider_fuel_error",
+    "category": "unit_conversion_disaster",
+    "region_label": "MANITOBA, CANADA / 41,000 FT",
+    "preferred_theme": "hazard_amber",
+    "preferred_bgm": "telemetry_pulse",
+    "center_lat": 50.63,
+    "center_lon": -97.04,
+    "default_zoom": 5.5,
+    "primary_countries": ["Canada"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Gimli Glider"
+    ],
+    "media_queries": [
+      "Air Canada Boeing 767 Gimli Glider",
+      "Boeing 767 cockpit instruments",
+      "Airport runway emergency landing"
+    ],
+    "hook_paradox": "A brand-new Boeing 767 lost ALL engines at 41,000 feet with ZERO fuel left inside.",
+    "comparison_anchor": "The jet loaded just 45 percent of the fuel needed—leaving 69 people gliding silently with ZERO engines.",
+    "locked_payoff": "During Canada's 1983 metric switch, a broken fuel gauge forced ground crew to calculate fuel manually, multiplying liters by pounds-per-liter instead of kilograms-per-liter.",
+    "human_wildcard": "Captain Bob Pearson—a weekend glider pilot—remembered a closed military airstrip at Gimli, performed a wild sideways 'forward slip' maneuver never taught for airliners, and landed safely right onto a runway packed with weekend drag-race spectators.",
+    "debate_seed": "Knowing one manual math error grounded a 767, do you trust automated cockpit computers more or human pilots?",
+    "used": false
+  },
+  {
+    "id": "kola_superdeep_borehole_heat",
+    "category": "experiment_anomaly",
+    "region_label": "KOLA PENINSULA, ARCTIC",
+    "preferred_theme": "blueprint_cyan",
+    "preferred_bgm": "deep_frontier",
+    "center_lat": 69.39,
+    "center_lon": 30.61,
+    "default_zoom": 5.4,
+    "primary_countries": ["Russia", "Norway"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Kola Superdeep Borehole"
+    ],
+    "media_queries": [
+      "Kola Superdeep Borehole cap welded",
+      "Deep drilling rig geology",
+      "Kola Peninsula Arctic landscape"
+    ],
+    "hook_paradox": "Scientists spent 20 years digging THIS deepest hole on Earth—then suddenly welded it shut forever.",
+    "comparison_anchor": "The hole reached 7.5 miles deep—deeper than the Mariana Trench—yet only 9 inches wide.",
+    "locked_payoff": "Soviet geologists expected 212 degrees Fahrenheit at 12 kilometers, but real temperatures hit 356 degrees, turning solid rock into gooey plastic that instantly closed back over the drill bit.",
+    "human_wildcard": "Before abandoning the shaft in 1992, scientists shocked textbooks by finding microscopic plankton fossils 4 miles down and free water squeezed out of rocks; today the world's deepest hole sits sealed under a tiny rusted metal lid.",
+    "debate_seed": "We've mapped Mars in HD yet only scratched 0.2% into Earth's radius—should we fund deeper Earth drilling or space exploration?",
+    "used": false
+  },
+  {
+    "id": "ariane_5_64bit_overflow",
+    "category": "software_catastrophe",
+    "region_label": "FRENCH GUIANA / LAUNCHPAD",
+    "preferred_theme": "hazard_amber",
+    "preferred_bgm": "telemetry_pulse",
+    "center_lat": 5.23,
+    "center_lon": -52.77,
+    "default_zoom": 5.5,
+    "primary_countries": ["France", "Brazil"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Ariane flight V88"
+    ],
+    "media_queries": [
+      "Ariane 5 rocket launch Kourou",
+      "Guiana Space Centre launchpad",
+      "Rocket launch flame sky"
+    ],
+    "hook_paradox": "ONE single line of copy-pasted code blew up a $370 million rocket just 37 seconds after liftoff.",
+    "comparison_anchor": "Trying to cram a 64-bit speed number into a 16-bit box destroyed 10 years of work in 37 seconds.",
+    "locked_payoff": "Engineers reused guidance code from the slower Ariane 4 rocket; because Ariane 5 accelerated much faster, a leftover horizontal velocity variable overflowed its 16-bit integer limit and crashed BOTH backup computers.",
+    "human_wildcard": "Worse yet, that crashing function wasn't even needed after liftoff—it only existed to keep Ariane 4 aligned during launch holds—yet its error message tricked the nozzles into slamming hard right, tearing the rocket apart in midair.",
+    "debate_seed": "Every programmer has copy-pasted old code—is this $370M integer overflow the most expensive software bug in history?",
+    "used": false
+  }
+]

@@ -1,0 +1,276 @@
+[
+  {
+    "id": "pepsi_harrier_jet_lawsuit",
+    "category": "promo_disaster",
+    "region_label": "PEPSI CO. / U.S. COURT",
+    "preferred_theme": "wallstreet_noir",
+    "preferred_bgm": "courtroom_dossier",
+    "center_lat": 41.03,
+    "center_lon": -73.76,
+    "default_zoom": 5.5,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Leonard v. Pepsico, Inc.",
+      "Pepsi Stuff"
+    ],
+    "media_queries": [
+      "AV-8B Harrier II jet",
+      "Pepsi logo cans 1990s",
+      "United States District Court Southern District of New York"
+    ],
+    "hook_paradox": "This college kid actually tried to buy a real military fighter jet with soda points.",
+    "comparison_anchor": "The real Harrier jump jet cost $37 million, yet Pepsi's ad priced it at just $700,000 in points.",
+    "locked_payoff": "Pepsi's 1996 commercial joked a Harrier Jet cost 7 million points without adding a 'just kidding' disclaimer, and its fine print let buyers purchase missing points for 10 cents each.",
+    "human_wildcard": "21-year-old John Leonard raised $700,008.50 from wealthy backers and mailed Pepsi a real check demanding his jet, triggering a federal court battle where the judge ruled no reasonable person would believe a soda company gives away warplanes.",
+    "debate_seed": "If a billion-dollar company forgets a disclaimer and accepts $700,000 in loophole rules, should they owe him the jet or at least the cash value?",
+    "used": false
+  },
+  {
+    "id": "pudding_guy_frequent_flyer",
+    "category": "legal_loophole",
+    "region_label": "CALIFORNIA / AIRLINES",
+    "preferred_theme": "ledger_slate",
+    "preferred_bgm": "corporate_pulse",
+    "center_lat": 38.54,
+    "center_lon": -121.74,
+    "default_zoom": 5.5,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "David Phillips (entrepreneur)"
+    ],
+    "media_queries": [
+      "Chocolate pudding cup grocery",
+      "Commercial airplane flight miles",
+      "Grocery store shelves California"
+    ],
+    "hook_paradox": "One man bought 12,150 cups of cheap pudding and legally hacked lifetime free flights.",
+    "comparison_anchor": "He spent just $3,140 on 25-cent pudding cups and unlocked 1.25 million frequent-flyer miles.",
+    "locked_payoff": "In 1999, Healthy Choice offered 500 airline miles for every 10 barcodes mailed in—and doubled it to 1,000 miles during May—without noticing single pudding cups sold for just 25 cents.",
+    "human_wildcard": "Engineer David Phillips cleared out every grocery store around Sacramento, donated the pudding to the Salvation Army in exchange for volunteers peeling off all 12,150 barcodes, and even claimed a $815 tax write-off on the donation.",
+    "debate_seed": "Was buying 12,150 pudding cups to score 1.25 million miles pure genius or exploiting a corporate mistake?",
+    "used": false
+  },
+  {
+    "id": "hoover_free_flights_disaster",
+    "category": "promo_disaster",
+    "region_label": "UNITED KINGDOM / US FLIGHTS",
+    "preferred_theme": "vault_crimson",
+    "preferred_bgm": "boardroom_tension",
+    "center_lat": 51.51,
+    "center_lon": -0.13,
+    "default_zoom": 5.2,
+    "primary_countries": ["United Kingdom", "United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Hoover free flights promotion"
+    ],
+    "media_queries": [
+      "Hoover vacuum cleaner vintage",
+      "London Heathrow Airport jet airliner",
+      "British newspaper archive 1990s"
+    ],
+    "hook_paradox": "This vacuum company accidentally sold $600 plane tickets to America for just $150.",
+    "comparison_anchor": "Two transatlantic flights cost £600, yet buying ONE £100 vacuum qualified you for both tickets.",
+    "locked_payoff": "In 1992, Hoover UK bet that complicated mail-in forms and inconvenient travel dates would stop most buyers from claiming their free US flights—so they massively under-budgeted the promo.",
+    "human_wildcard": "Over 200,000 shoppers flooded stores solely for the flights, leaving brand-new vacuums unopened in charity shops; Hoover lost £50 million, fired its top executives, and sold off its European division.",
+    "debate_seed": "Should companies ever rely on frustrating fine print hoping customers give up claiming a promised reward?",
+    "used": false
+  },
+  {
+    "id": "american_airlines_aairpass",
+    "category": "contract_backfire",
+    "region_label": "TEXAS / AMERICAN AIRLINES",
+    "preferred_theme": "legal_ivory",
+    "preferred_bgm": "corporate_pulse",
+    "center_lat": 32.89,
+    "center_lon": -97.04,
+    "default_zoom": 5.2,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "AAirpass"
+    ],
+    "media_queries": [
+      "American Airlines Boeing 777",
+      "First class airplane cabin",
+      "Dallas Fort Worth Airport"
+    ],
+    "hook_paradox": "One ticket let this man fly first class unlimited for life—and cost the airline $21 million.",
+    "comparison_anchor": "Steve Rothstein paid $250,000 upfront in 1987, then took over 10,000 flights worth $21 million.",
+    "locked_payoff": "Cash-strapped American Airlines sold lifetime unlimited first-class passes with a companion seat, never calculating how much a single hyper-frequent flyer could drain in fuel, taxes, and lost seats.",
+    "human_wildcard": "Rothstein flew to Paris just for lunch, booked companion seats under 'Bag Rothstein', and gifted free flights to stranded strangers until American Airlines hired private investigators and revoked his pass at the airport gate in 2008.",
+    "debate_seed": "If an airline sells an 'unlimited lifetime pass', did they have any right to cancel it when he actually used it?",
+    "used": false
+  },
+  {
+    "id": "blockbuster_rejected_netflix",
+    "category": "corporate_collapse",
+    "region_label": "DALLAS, TEXAS / SILICON VALLEY",
+    "preferred_theme": "wallstreet_noir",
+    "preferred_bgm": "boardroom_tension",
+    "center_lat": 32.78,
+    "center_lon": -96.8,
+    "default_zoom": 5.2,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Blockbuster (retailer)",
+      "Netflix"
+    ],
+    "media_queries": [
+      "Blockbuster Video store sign",
+      "Netflix DVD red envelope",
+      "Bend Oregon last Blockbuster store"
+    ],
+    "hook_paradox": "One CEO literally laughed a tiny startup out of his office—then watched it destroy his empire.",
+    "comparison_anchor": "Blockbuster refused to buy Netflix for $50 million in 2000; Netflix later passed $250 billion.",
+    "locked_payoff": "Blockbuster made up to $800 million a year from angry customers paying late fees, so executives saw Netflix's no-late-fee DVD-by-mail model as a tiny niche losing money.",
+    "human_wildcard": "When Blockbuster finally scrapped late fees in 2005, activist investor Carl Icahn revolted over the lost cash, ousted the CEO, and today only ONE single Blockbuster store survives on Earth in Bend, Oregon.",
+    "debate_seed": "If you were Blockbuster's CEO making $800M a year in late fees in 2000, would you really have bought Netflix?",
+    "used": false
+  },
+  {
+    "id": "mcdonalds_hot_coffee_truth",
+    "category": "legal_loophole",
+    "region_label": "NEW MEXICO / U.S. JURY",
+    "preferred_theme": "legal_ivory",
+    "preferred_bgm": "courtroom_dossier",
+    "center_lat": 35.08,
+    "center_lon": -106.65,
+    "default_zoom": 5.5,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Liebeck v. McDonald's Restaurants"
+    ],
+    "media_queries": [
+      "McDonald's restaurant sign New Mexico",
+      "Coffee cup spill hot liquid",
+      "Courtroom gavel legal"
+    ],
+    "hook_paradox": "Everyone mocked the woman who sued McDonald's over hot coffee—until the hidden files leaked.",
+    "comparison_anchor": "She first asked for just $20,000 in hospital bills, yet the jury awarded $2.86 million.",
+    "locked_payoff": "McDonald's forced stores to hold coffee at 180 to 190 degrees Fahrenheit—hot enough to cause third-degree burns in under 3 seconds—and internal records showed over 700 prior burn complaints.",
+    "human_wildcard": "79-year-old Stella Liebeck spent 8 days in the hospital getting skin grafts after McDonald's offered her just $800; the jury chose $2.7 million specifically because it equaled two days of McDonald's US coffee revenue.",
+    "debate_seed": "After hearing about the 700 prior burn reports, do you think the $2.7M jury verdict was totally fair or still too much?",
+    "used": false
+  },
+  {
+    "id": "red_lobster_endless_shrimp",
+    "category": "corporate_collapse",
+    "region_label": "ORLANDO, FLORIDA / WALL STREET",
+    "preferred_theme": "vault_crimson",
+    "preferred_bgm": "boardroom_tension",
+    "center_lat": 28.54,
+    "center_lon": -81.38,
+    "default_zoom": 5.4,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Red Lobster"
+    ],
+    "media_queries": [
+      "Red Lobster restaurant exterior",
+      "Grilled shrimp platter seafood",
+      "Wall Street financial district New York"
+    ],
+    "hook_paradox": "Everyone blamed $20 endless shrimp for bankrupting Red Lobster—but the real killer was hidden in rent.",
+    "comparison_anchor": "Endless shrimp lost $11 million, yet Red Lobster owed over $1 billion in debt and leases.",
+    "locked_payoff": "In 2014, private equity buyers split Red Lobster's real estate from its restaurants, selling the land under 500 stores for $1.5 billion and forcing Red Lobster to pay steep rent on buildings it used to own.",
+    "human_wildcard": "Later, its new owner—the world's largest canned tuna and shrimp supplier—pushed $20 Endless Shrimp as a permanent menu item while supplying the shrimp itself, triggering Chapter 11 bankruptcy in 2024.",
+    "debate_seed": "Should private equity firms be legally allowed to sell a company's own buildings and force it to pay rent back?",
+    "used": false
+  },
+  {
+    "id": "enron_california_blackouts",
+    "category": "financial_scandal",
+    "region_label": "CALIFORNIA / HOUSTON, TEXAS",
+    "preferred_theme": "wallstreet_noir",
+    "preferred_bgm": "boardroom_tension",
+    "center_lat": 36.77,
+    "center_lon": -119.42,
+    "default_zoom": 5.2,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "2000–01 California electricity crisis",
+      "Enron"
+    ],
+    "media_queries": [
+      "Enron headquarters Houston",
+      "California electrical power grid lines",
+      "Power plant turbines electricity"
+    ],
+    "hook_paradox": "Traders at ONE energy giant secretly shut down power plants just to jack up your electric bill.",
+    "comparison_anchor": "Wholesale power prices spiked 800 percent while millions of Californians sat in rolling blackouts.",
+    "locked_payoff": "After California partially deregulated its power grid in 1996, Enron traders discovered loopholes—code-named 'Death Star' and 'Get Shorty'—to fake grid congestion and take plants offline on hot days.",
+    "human_wildcard": "Years later, federal investigators released recorded phone calls of Enron traders laughing about 'Grandma Millie' losing electricity during a heatwave, helping send top Enron executives to federal prison.",
+    "debate_seed": "Should essential utilities like electricity and water ever be deregulated for Wall Street trading?",
+    "used": false
+  },
+  {
+    "id": "south_sea_bubble_isaac_newton",
+    "category": "financial_scandal",
+    "region_label": "LONDON STOCK EXCHANGE, 1720",
+    "preferred_theme": "legal_ivory",
+    "preferred_bgm": "courtroom_dossier",
+    "center_lat": 51.51,
+    "center_lon": -0.09,
+    "default_zoom": 5.8,
+    "primary_countries": ["United Kingdom"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "South Sea Company",
+      "Isaac Newton"
+    ],
+    "media_queries": [
+      "Isaac Newton portrait Godfrey Kneller",
+      "South Sea Bubble 1720 stock chart",
+      "Exchange Alley London 1720"
+    ],
+    "hook_paradox": "The smartest scientist on Earth lost millions in ONE stock bubble he thought he beat.",
+    "comparison_anchor": "Isaac Newton made a quick £7,000 profit, jumped back in at the peak, and lost £20,000—millions today.",
+    "locked_payoff": "In 1720, the South Sea Company hyped monopoly trade rights in South America while secretly bribing British politicians and lending investors company cash to keep pumping its own stock price.",
+    "human_wildcard": "Even after selling early for a 100% gain, Newton watched his friends get richer and FOMO-bought right at the top before the crash, reportedly sighing that he could calculate the motion of stars but not the madness of people.",
+    "debate_seed": "Even Isaac Newton got wrecked by FOMO—what is the hardest rule to follow when everyone around you is making fast money?",
+    "used": false
+  },
+  {
+    "id": "mcdonalds_monopoly_insider_scam",
+    "category": "financial_scandal",
+    "region_label": "FLORIDA / FBI INVESTIGATION",
+    "preferred_theme": "ledger_slate",
+    "preferred_bgm": "corporate_pulse",
+    "center_lat": 30.33,
+    "center_lon": -81.65,
+    "default_zoom": 5.4,
+    "primary_countries": ["United States"],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "McDonald's Monopoly"
+    ],
+    "media_queries": [
+      "McDonald's french fries cup",
+      "Monopoly board game money",
+      "FBI investigation headquarters"
+    ],
+    "hook_paradox": "For twelve straight years, almost NO regular customer had a real shot at winning McDonald's Monopoly.",
+    "comparison_anchor": "One insider stole $24 million in winning game pieces right out of the security printing plant.",
+    "locked_payoff": "Jerome Jacobson—head of security for the printing firm—secretly swapped real $1 million Boardwalk stickers inside airport bathrooms using stolen tamper-proof seals.",
+    "human_wildcard": "He handed winning pieces to mob-linked recruiters who took kickbacks from fake winners, and the FBI only cracked the 12-year conspiracy after an anonymous tipster called in and agents posed as a fake TV crew filming 'winners'.",
+    "debate_seed": "Did you ever peel McDonald's Monopoly stickers during the 1990s thinking you were one piece away from a million dollars?",
+    "used": false
+  }
+]

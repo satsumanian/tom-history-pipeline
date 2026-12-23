@@ -1,15 +1,25 @@
-name: Daily US Prime-Time Auto-Publish (YouTube Shorts + TikTok + Muse)
+name: Daily 3-Channel US Prime-Time Auto-Publish (YouTube Shorts + Auto-Comment + Optional TikTok)
 
 on:
   schedule:
-    # [第1段階] 毎日 17:15 JST (08:15 UTC): 動画2本生成 + YouTube米国ピーク予約 + TikTok予約キュー登録 + Muse夕方ブリーフィング
+    # [第1段階] 毎日 17:15 JST (08:15 UTC): 認証済みチャンネル（最大3ch）を順次生成 -> 米国ピーク分散予約＆自動議論コメント
     - cron: "15 8 * * *"
-    # [第2段階] 米国ゴールデンタイム監視 (平日17:15 ET / 週末15:15 ET の夏時間EDT・冬時間EST 全スロットを軽量Pythonジョブで自動判定)
-    - cron: "15 19,20,21,22 * * *"
+    # [第2段階] 将来のTikTok自動公開用スロット（ENABLE_TIKTOK_PUBLISH=true 時のみ動作）
+    - cron: "15 16,17,20,21,22,23,0 * * *"
   workflow_dispatch:
     inputs:
+      channel:
+        description: "実行チャンネル（all=全3チャンネル / 個別指定）"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - geo_mystery
+          - money_loopholes
+          - extreme_science
       run_action:
-        description: "実行アクション（通常生成 / 待機中TikTokを今すぐ投稿 / 待機中TikTok予約をキャンセル）"
+        description: "実行アクション"
         required: false
         default: "produce_and_schedule"
         type: choice
@@ -17,6 +27,14 @@ on:
           - produce_and_schedule
           - flush_tiktok_now
           - cancel_queued_tiktok
+      render_target:
+        description: "生成ターゲット（youtube=YouTube Shorts優先・高速省枠 / all=TikTok63秒版も同時生成）"
+        required: false
+        default: "youtube"
+        type: choice
+        options:
+          - youtube
+          - all
       topic_id:
         description: "特定トピックIDを指定する場合のみ入力（空欄で自動選択）"
         required: false
@@ -50,12 +68,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-geo-mystery-pipeline
+  group: daily-multichannel-shorts-pipeline
   cancel-in-progress: false
 
 jobs:
   # ============================================================================
-  # 第1段階 (毎日 17:15 JST): 台本・音声・デュアル動画生成 -> YouTube予約 & TikTok待機登録 -> Muse通知
+  # 第1段階 (毎日 17:15 JST): 3チャンネル順次生成 -> 米国ピーク分散予約＆自動コメント -> Muse通知
   # ============================================================================
   produce-and-schedule:
     if: >-
@@ -63,18 +81,73 @@ jobs:
       (github.event_name == 'workflow_dispatch' && (inputs.run_action == 'produce_and_schedule' || inputs.run_action == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # 1チャンネルずつ順次実行することで、git push 競合と Gemini RPM 429 衝突を完全防止
+      max-parallel: 1
+      matrix:
+        include:
+          - channel: geo_mystery
+            output_dir: output
+            topics_file: topics.json
+            memory_file: series_memory.json
+            enc_file: tiktok_token_state.enc
+          - channel: money_loopholes
+            output_dir: channels/money_loopholes/output
+            topics_file: channels/money_loopholes/topics.json
+            memory_file: channels/money_loopholes/series_memory.json
+            enc_file: channels/money_loopholes/tiktok_token_state.enc
+          - channel: extreme_science
+            output_dir: channels/extreme_science/output
+            topics_file: channels/extreme_science/topics.json
+            memory_file: channels/extreme_science/series_memory.json
+            enc_file: channels/extreme_science/tiktok_token_state.enc
 
     steps:
+      - name: Check whether this channel should run
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_NO_PUBLISH: ${{ inputs.no_publish }}
+          CH_ID: ${{ matrix.channel }}
+          TOK_GEO: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          TOK_MONEY: ${{ secrets.GOOGLE_REFRESH_TOKEN_MONEY_LOOPHOLES }}
+          TOK_SCI: ${{ secrets.GOOGLE_REFRESH_TOKEN_EXTREME_SCIENCE }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_CHANNEL" != "all" ] && [ "$INPUT_CHANNEL" != "$CH_ID" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skip $CH_ID (not selected in workflow_dispatch)"
+            exit 0
+          fi
+          # 定時スケジュール実行時、未認証の新規チャンネルは安全スキップしてGemini無料枠を温存
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            if [ "$CH_ID" = "money_loopholes" ] && [ -z "$TOK_MONEY" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Skip money_loopholes: GOOGLE_REFRESH_TOKEN_MONEY_LOOPHOLES is not configured in GitHub Secrets yet."
+              exit 0
+            fi
+            if [ "$CH_ID" = "extreme_science" ] && [ -z "$TOK_SCI" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Skip extreme_science: GOOGLE_REFRESH_TOKEN_EXTREME_SCIENCE is not configured in GitHub Secrets yet."
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
+        if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
+        if: steps.gate.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
 
       - name: Set up Node.js 20
+        if: steps.gate.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -82,46 +155,58 @@ jobs:
           cache-dependency-path: video/package-lock.json
 
       - name: Install OS audio & headless Chromium dependencies
+        if: steps.gate.outputs.run == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libsndfile1
           npx --yes playwright install-deps chromium
 
       - name: Install Python dependencies
+        if: steps.gate.outputs.run == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Install Remotion dependencies & ensure browser
+        if: steps.gate.outputs.run == 'true'
         working-directory: video
         run: |
           npm install
           npx remotion browser ensure
 
-      - name: Restore pipeline state, TTS cache & TikTok token state
+      - name: Restore channel pipeline state & TTS cache
+        if: steps.gate.outputs.run == 'true'
         uses: actions/cache/restore@v4
         with:
           path: |
-            output/pipeline_state.json
-            output/script.json
-            output/debate_log.md
-            output/timeline.json
-            output/timeline_youtube.json
-            output/timeline_tiktok.json
-            output/publish_receipt.json
-            output/pending_tiktok_publish.json
-            output/tiktok_token_state.json
-            output/final_tiktok.mp4
-            output/audio
-            output/audio_cache_v3
-            output/media
-          key: geo-pipeline-state-${{ github.run_id }}
+            ${{ matrix.output_dir }}/pipeline_state.json
+            ${{ matrix.output_dir }}/script.json
+            ${{ matrix.output_dir }}/debate_log.md
+            ${{ matrix.output_dir }}/timeline.json
+            ${{ matrix.output_dir }}/timeline_youtube.json
+            ${{ matrix.output_dir }}/timeline_tiktok.json
+            ${{ matrix.output_dir }}/publish_receipt.json
+            ${{ matrix.output_dir }}/pending_tiktok_publish.json
+            ${{ matrix.output_dir }}/tiktok_token_state.json
+            ${{ matrix.output_dir }}/final_tiktok.mp4
+            ${{ matrix.output_dir }}/audio
+            ${{ matrix.output_dir }}/audio_cache_v3
+            ${{ matrix.output_dir }}/media
+          key: ch-state-${{ matrix.channel }}-${{ github.run_id }}
           restore-keys: |
-            geo-pipeline-state-
+            ch-state-${{ matrix.channel }}-
 
-      - name: Run 4-Stage Dual-Cut Pipeline & Schedule for US Prime Time
+      - name: Run 4-Stage Pipeline (${{ matrix.channel }})
+        if: steps.gate.outputs.run == 'true'
         env:
+          PIPELINE_CHANNEL: ${{ matrix.channel }}
+          RENDER_TARGET: ${{ inputs.render_target || vars.RENDER_TARGET || 'youtube' }}
+          ENABLE_AUTO_PUBLISH: "true"
+          ENABLE_AUTO_COMMENT: ${{ vars.ENABLE_AUTO_COMMENT || 'true' }}
+          ENABLE_TIKTOK_PUBLISH: ${{ vars.ENABLE_TIKTOK_PUBLISH || 'false' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_MONEY_LOOPHOLES: ${{ secrets.GEMINI_API_KEY_MONEY_LOOPHOLES }}
+          GEMINI_API_KEY_EXTREME_SCIENCE: ${{ secrets.GEMINI_API_KEY_EXTREME_SCIENCE }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
           GEMINI_TTS_DELAY_SEC: "21.0"
@@ -131,7 +216,6 @@ jobs:
           MUSE_ATTACH_MP4: ${{ vars.MUSE_ATTACH_MP4 || 'false' }}
           MANAGEMENT_WEBHOOK_URL: ${{ secrets.MANAGEMENT_WEBHOOK_URL }}
           MANAGEMENT_WEBHOOK_TOKEN: ${{ secrets.MANAGEMENT_WEBHOOK_TOKEN }}
-          ENABLE_AUTO_PUBLISH: "true"
           TARGET_PUBLISH_TIMEZONE: ${{ vars.TARGET_PUBLISH_TIMEZONE || 'America/New_York' }}
           US_PUBLISH_AT_WEEKDAY: ${{ vars.US_PUBLISH_AT_WEEKDAY || '17:15' }}
           US_PUBLISH_AT_WEEKEND: ${{ vars.US_PUBLISH_AT_WEEKEND || '15:15' }}
@@ -139,18 +223,26 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GOOGLE_REFRESH_TOKEN_MONEY_LOOPHOLES: ${{ secrets.GOOGLE_REFRESH_TOKEN_MONEY_LOOPHOLES }}
+          GOOGLE_REFRESH_TOKEN_EXTREME_SCIENCE: ${{ secrets.GOOGLE_REFRESH_TOKEN_EXTREME_SCIENCE }}
           YOUTUBE_PRIVACY_MODE: ${{ inputs.privacy_mode || vars.YOUTUBE_PRIVACY_MODE || 'scheduled' }}
           GDRIVE_FOLDER_ID: ${{ vars.GDRIVE_FOLDER_ID || '' }}
+          GDRIVE_FOLDER_ID_MONEY_LOOPHOLES: ${{ vars.GDRIVE_FOLDER_ID_MONEY_LOOPHOLES || '' }}
+          GDRIVE_FOLDER_ID_EXTREME_SCIENCE: ${{ vars.GDRIVE_FOLDER_ID_EXTREME_SCIENCE || '' }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_REFRESH_TOKEN_MONEY_LOOPHOLES: ${{ secrets.TIKTOK_REFRESH_TOKEN_MONEY_LOOPHOLES }}
+          TIKTOK_REFRESH_TOKEN_EXTREME_SCIENCE: ${{ secrets.TIKTOK_REFRESH_TOKEN_EXTREME_SCIENCE }}
           TIKTOK_POST_MODE: ${{ vars.TIKTOK_POST_MODE || 'auto_direct' }}
           TIKTOK_PRIVACY_LEVEL: ${{ vars.TIKTOK_PRIVACY_LEVEL || 'PUBLIC_TO_EVERYONE' }}
           TIKTOK_DEFER_TO_US_PRIME: ${{ vars.TIKTOK_DEFER_TO_US_PRIME || 'true' }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          UPLOAD_POST_USER_MONEY_LOOPHOLES: ${{ secrets.UPLOAD_POST_USER_MONEY_LOOPHOLES }}
+          UPLOAD_POST_USER_EXTREME_SCIENCE: ${{ secrets.UPLOAD_POST_USER_EXTREME_SCIENCE }}
         run: |
-          ARGS=()
+          ARGS=("--channel" "${{ matrix.channel }}" "--target" "${RENDER_TARGET}")
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.advance_memory }}" = "true" ]; then
             ARGS+=("--advance")
           fi
@@ -165,70 +257,80 @@ jobs:
           fi
           python run_pipeline.py "${ARGS[@]}"
 
-      - name: Save pipeline state, TikTok MP4 queue & token state
-        if: always()
+      - name: Save channel state & TTS cache
+        if: always() && steps.gate.outputs.run == 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            output/pipeline_state.json
-            output/script.json
-            output/debate_log.md
-            output/timeline.json
-            output/timeline_youtube.json
-            output/timeline_tiktok.json
-            output/publish_receipt.json
-            output/pending_tiktok_publish.json
-            output/tiktok_token_state.json
-            output/final_tiktok.mp4
-            output/audio
-            output/audio_cache_v3
-            output/media
-          key: geo-pipeline-state-${{ github.run_id }}
+            ${{ matrix.output_dir }}/pipeline_state.json
+            ${{ matrix.output_dir }}/script.json
+            ${{ matrix.output_dir }}/debate_log.md
+            ${{ matrix.output_dir }}/timeline.json
+            ${{ matrix.output_dir }}/timeline_youtube.json
+            ${{ matrix.output_dir }}/timeline_tiktok.json
+            ${{ matrix.output_dir }}/publish_receipt.json
+            ${{ matrix.output_dir }}/pending_tiktok_publish.json
+            ${{ matrix.output_dir }}/tiktok_token_state.json
+            ${{ matrix.output_dir }}/final_tiktok.mp4
+            ${{ matrix.output_dir }}/audio
+            ${{ matrix.output_dir }}/audio_cache_v3
+            ${{ matrix.output_dir }}/media
+          key: ch-state-${{ matrix.channel }}-${{ github.run_id }}
 
-      - name: Upload MP4s & Script as GitHub Actions Artifacts (14-day backup)
-        if: always()
+      - name: Upload MP4 & Script as GitHub Actions Artifacts (14-day backup)
+        if: always() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: episode-outputs-${{ github.run_number }}
+          name: episode-${{ matrix.channel }}-${{ github.run_number }}
           retention-days: 14
           if-no-files-found: ignore
           path: |
-            output/final_youtube.mp4
-            output/final_tiktok.mp4
-            output/script.json
-            output/debate_log.md
-            output/muse_report.json
-            output/publish_receipt.json
+            ${{ matrix.output_dir }}/final_youtube.mp4
+            ${{ matrix.output_dir }}/final_tiktok.mp4
+            ${{ matrix.output_dir }}/script.json
+            ${{ matrix.output_dir }}/debate_log.md
+            ${{ matrix.output_dir }}/muse_report.json
+            ${{ matrix.output_dir }}/publish_receipt.json
 
-      - name: Commit updated topics.json, series_memory.json & encrypted TikTok token
-        if: always()
+      - name: Commit updated topics.json, series_memory.json & encrypted token
+        if: always() && steps.gate.outputs.run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add topics.json
-          if [ -f series_memory.json ]; then
-            git add series_memory.json
-          fi
-          if [ -f tiktok_token_state.enc ]; then
-            git add tiktok_token_state.enc
-          fi
+          if [ -f "${{ matrix.topics_file }}" ]; then git add "${{ matrix.topics_file }}"; fi
+          if [ -f "${{ matrix.memory_file }}" ]; then git add "${{ matrix.memory_file }}"; fi
+          if [ -f "${{ matrix.enc_file }}" ]; then git add "${{ matrix.enc_file }}"; fi
           if ! git diff --cached --quiet; then
-            git commit -m "chore(episode): advance series memory and persist state [skip ci]"
+            git commit -m "chore(${{ matrix.channel }}): advance series memory and persist state [skip ci]"
             git pull --rebase --autostash origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           else
-            echo "No repository state changes to commit."
+            echo "No repository state changes to commit for ${{ matrix.channel }}."
           fi
 
   # ============================================================================
-  # 第2段階 (米国ゴールデンタイム): 待機中の TikTok 1分超え動画を米国ピーク時間ピッタリに自動公開
+  # 第2段階 (任意・将来TikTok再開時): 待機中TikTok動画を米国ピーク時刻に自動公開
   # ============================================================================
   flush-tiktok-us-prime:
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule != '15 8 * * *') ||
+      (vars.ENABLE_TIKTOK_PUBLISH == 'true' && github.event_name == 'schedule' && github.event.schedule != '15 8 * * *') ||
       (github.event_name == 'workflow_dispatch' && (inputs.run_action == 'flush_tiktok_now' || inputs.run_action == 'cancel_queued_tiktok'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - channel: geo_mystery
+            output_dir: output
+            enc_file: tiktok_token_state.enc
+          - channel: money_loopholes
+            output_dir: channels/money_loopholes/output
+            enc_file: channels/money_loopholes/tiktok_token_state.enc
+          - channel: extreme_science
+            output_dir: channels/extreme_science/output
+            enc_file: channels/extreme_science/tiktok_token_state.enc
 
     steps:
       - name: Checkout repository
@@ -248,101 +350,53 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            output/pipeline_state.json
-            output/script.json
-            output/debate_log.md
-            output/timeline.json
-            output/timeline_youtube.json
-            output/timeline_tiktok.json
-            output/publish_receipt.json
-            output/pending_tiktok_publish.json
-            output/tiktok_token_state.json
-            output/final_tiktok.mp4
-            output/audio
-            output/audio_cache_v3
-            output/media
-          key: geo-pipeline-state-${{ github.run_id }}
+            ${{ matrix.output_dir }}/pending_tiktok_publish.json
+            ${{ matrix.output_dir }}/tiktok_token_state.json
+            ${{ matrix.output_dir }}/final_tiktok.mp4
+          key: tiktok-flush-${{ matrix.channel }}-${{ github.run_id }}
           restore-keys: |
-            geo-pipeline-state-
+            ch-state-${{ matrix.channel }}-
 
-      - name: Check US Prime-Time Window & Publish/Cancel TikTok
-        id: tiktok_step
+      - name: Flush or Cancel Scheduled TikTok Post (${{ matrix.channel }})
         env:
+          ENABLE_TIKTOK_PUBLISH: "true"
           MUSE_EMAIL_TO: ${{ secrets.MUSE_EMAIL_TO }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          MANAGEMENT_WEBHOOK_URL: ${{ secrets.MANAGEMENT_WEBHOOK_URL }}
-          MANAGEMENT_WEBHOOK_TOKEN: ${{ secrets.MANAGEMENT_WEBHOOK_TOKEN }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_REFRESH_TOKEN_MONEY_LOOPHOLES: ${{ secrets.TIKTOK_REFRESH_TOKEN_MONEY_LOOPHOLES }}
+          TIKTOK_REFRESH_TOKEN_EXTREME_SCIENCE: ${{ secrets.TIKTOK_REFRESH_TOKEN_EXTREME_SCIENCE }}
           TIKTOK_POST_MODE: ${{ vars.TIKTOK_POST_MODE || 'auto_direct' }}
           TIKTOK_PRIVACY_LEVEL: ${{ vars.TIKTOK_PRIVACY_LEVEL || 'PUBLIC_TO_EVERYONE' }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          UPLOAD_POST_USER_MONEY_LOOPHOLES: ${{ secrets.UPLOAD_POST_USER_MONEY_LOOPHOLES }}
+          UPLOAD_POST_USER_EXTREME_SCIENCE: ${{ secrets.UPLOAD_POST_USER_EXTREME_SCIENCE }}
         run: |
-          BEFORE_HASH=""
-          for f in output/pending_tiktok_publish.json output/tiktok_token_state.json tiktok_token_state.enc; do
-            if [ -f "$f" ]; then
-              BEFORE_HASH="${BEFORE_HASH}:$(sha256sum "$f" | awk '{print $1}')"
-            fi
-          done
-
-          set +e
+          if [ "${{ inputs.channel }}" != "" ] && [ "${{ inputs.channel }}" != "all" ] && [ "${{ inputs.channel }}" != "${{ matrix.channel }}" ]; then
+            echo "Skip ${{ matrix.channel }}"
+            exit 0
+          fi
           if [ "${{ inputs.run_action }}" = "cancel_queued_tiktok" ]; then
-            python publish_episode.py --cancel-scheduled-tiktok
+            python publish_episode.py --channel "${{ matrix.channel }}" --cancel-scheduled-tiktok
           elif [ "${{ inputs.run_action }}" = "flush_tiktok_now" ]; then
-            python publish_episode.py --flush-scheduled-tiktok --force-tiktok-now
+            python publish_episode.py --channel "${{ matrix.channel }}" --flush-scheduled-tiktok --force-tiktok-now
           else
-            python publish_episode.py --flush-scheduled-tiktok
+            python publish_episode.py --channel "${{ matrix.channel }}" --flush-scheduled-tiktok
           fi
-          PY_EXIT=$?
-          set -e
 
-          AFTER_HASH=""
-          for f in output/pending_tiktok_publish.json output/tiktok_token_state.json tiktok_token_state.enc; do
-            if [ -f "$f" ]; then
-              AFTER_HASH="${AFTER_HASH}:$(sha256sum "$f" | awk '{print $1}')"
-            fi
-          done
-
-          if [ "$BEFORE_HASH" != "$AFTER_HASH" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-          exit $PY_EXIT
-
-      - name: Persist rotated encrypted TikTok token to repository
+      - name: Persist rotated encrypted TikTok token
         if: always()
         run: |
-          if [ -f tiktok_token_state.enc ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add tiktok_token_state.enc
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f "${{ matrix.enc_file }}" ]; then
+            git add "${{ matrix.enc_file }}"
             if ! git diff --cached --quiet; then
-              git commit -m "chore(auth): persist rotated encrypted TikTok token [skip ci]"
+              git commit -m "chore(${{ matrix.channel }}): persist rotated encrypted TikTok token [skip ci]"
               git pull --rebase --autostash origin "${{ github.ref_name }}"
               git push origin "HEAD:${{ github.ref_name }}"
             fi
           fi
-
-      - name: Persist updated TikTok queue & rotated token state when changed
-        if: always() && steps.tiktok_step.outputs.changed == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            output/pipeline_state.json
-            output/script.json
-            output/debate_log.md
-            output/timeline.json
-            output/timeline_youtube.json
-            output/timeline_tiktok.json
-            output/publish_receipt.json
-            output/pending_tiktok_publish.json
-            output/tiktok_token_state.json
-            output/final_tiktok.mp4
-            output/audio
-            output/audio_cache_v3
-            output/media
-          key: geo-pipeline-state-${{ github.run_id }}

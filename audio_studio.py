@@ -1,4 +1,4 @@
-"""スタジオ品質のステレオBGM（5種）およびFoley・シネマティック効果音（9種）を
+"""スタジオ品質のステレオBGM（全11種・チャンネル別完全分離）およびFoley・シネマティック効果音（13種）を
 物理モデリング・多層フィルタ・コンボリューションリバーブで事前生成してキャッシュする音響エンジン。
 
 すべての出力は 44100 Hz / ステレオ / float32 形式で生成され、
@@ -126,14 +126,61 @@ def _midi_to_hz(midi: int) -> float:
     return 440.0 * (2.0 ** ((midi - 69) / 12.0))
 
 
+def _synth_pluck_note(freq: float, dur_sec: float, amp: float = 0.40) -> np.ndarray:
+    """Ch.2(ビジネス・法務)向けのシャープなニュースルーム系プラックシンセ"""
+    n = int(SR * dur_sec)
+    t = np.linspace(0.0, dur_sec, n, dtype=np.float64)
+    attack = np.minimum(1.0, t / 0.0025)
+    saw_approx = (
+        1.00 * np.sin(2 * np.pi * freq * t)
+        + 0.45 * np.sin(2 * np.pi * (freq * 2.0) * t) * np.exp(-5.0 * t)
+        + 0.25 * np.sin(2 * np.pi * (freq * 3.0) * t) * np.exp(-9.5 * t)
+        + 0.14 * np.sin(2 * np.pi * (freq * 4.0) * t) * np.exp(-14.0 * t)
+    )
+    env = attack * np.exp(-5.8 * t)
+    return _butter_lowpass(saw_approx * env * amp, 3800.0, order=2)
+
+
+def _telemetry_bell_note(freq: float, dur_sec: float, amp: float = 0.34) -> np.ndarray:
+    """Ch.3(科学・設計事故)向けの澄んだレーダー／管制テレメトリ系ガラスシンセ"""
+    n = int(SR * dur_sec)
+    t = np.linspace(0.0, dur_sec, n, dtype=np.float64)
+    attack = np.minimum(1.0, t / 0.003)
+    body = (
+        1.00 * np.sin(2 * np.pi * freq * t) * np.exp(-4.0 * t)
+        + 0.28 * np.sin(2 * np.pi * (freq * 2.756) * t) * np.exp(-11.0 * t)
+        + 0.14 * np.sin(2 * np.pi * (freq * 4.0) * t) * np.exp(-15.0 * t)
+    )
+    return _butter_lowpass(body * attack * amp, 5200.0, order=2)
+
+
+def _rim_clock_click(amp: float = 0.14, seed: int = 11) -> np.ndarray:
+    """法廷・時計の秒針を思わせるタイトな木質リムクリック"""
+    n = int(SR * 0.032)
+    t = np.linspace(0.0, 0.032, n, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    click = _butter_bandpass(rng.normal(0.0, 1.0, n), 1400.0, 3200.0) * np.exp(-190.0 * t)
+    ping = np.sin(2 * np.pi * 1680.0 * t) * np.exp(-160.0 * t) * 0.45
+    return (click + ping) * amp
+
+
 def _generate_bgm_track(mood: str) -> np.ndarray:
     """指定ムードの16秒（シームレスループ対応）ステレオBGMを生成する"""
     bpm_map = {
+        # Ch.1: GeoMystery
         "mystery_pulse": 116.0,
         "tense_geopolitics": 108.0,
         "cinematic_discovery": 100.0,
         "quirky_investigative": 124.0,
         "arctic_ambient": 92.0,
+        # Ch.2: Vault & Loophole
+        "boardroom_tension": 112.0,
+        "corporate_pulse": 122.0,
+        "courtroom_dossier": 98.0,
+        # Ch.3: Edge of Failure
+        "telemetry_pulse": 126.0,
+        "structural_warning": 118.0,
+        "deep_frontier": 94.0,
     }
     bpm = bpm_map.get(mood, 114.0)
     beat_sec = 60.0 / bpm
@@ -146,8 +193,9 @@ def _generate_bgm_track(mood: str) -> np.ndarray:
     total_samples = loop_samples * 2
     mix = np.zeros((total_samples, 2), dtype=np.float64)
 
-    # ムード別コード進行（MIDIノート番号）
+    # ムード別コード進行（MIDIノート番号 — チャンネルごとに調性と響きを完全分離）
     progressions = {
+        # Ch.1
         "mystery_pulse": [
             (38, [50, 57, 60, 65]),  # Dm7
             (34, [46, 53, 57, 62]),  # Bbmaj7
@@ -178,8 +226,48 @@ def _generate_bgm_track(mood: str) -> np.ndarray:
             (35, [47, 54, 59, 66]),  # Bsus2
             (32, [44, 51, 56, 63]),  # G#m7
         ],
+        # Ch.2: Vault & Loophole（緊張感ある経済・法務コード進行）
+        "boardroom_tension": [
+            (35, [47, 54, 57, 62]),  # Bm7
+            (31, [43, 50, 54, 59]),  # Gmaj7
+            (33, [45, 52, 55, 60]),  # Am7
+            (30, [42, 49, 52, 58]),  # F#7
+        ],
+        "corporate_pulse": [
+            (41, [53, 60, 63, 68]),  # Fm7
+            (37, [49, 56, 60, 65]),  # Dbmaj7
+            (39, [51, 58, 61, 67]),  # Eb7sus
+            (36, [48, 55, 58, 64]),  # C7
+        ],
+        "courtroom_dossier": [
+            (34, [46, 53, 56, 61]),  # Bbm7
+            (30, [42, 49, 53, 58]),  # Gbmaj7
+            (32, [44, 51, 54, 59]),  # Abm7
+            (29, [41, 48, 51, 57]),  # F7
+        ],
+        # Ch.3: Edge of Failure（科学的・未来的・サバイバル調性）
+        "telemetry_pulse": [
+            (38, [50, 57, 62, 69]),  # Dsus2
+            (36, [48, 55, 60, 67]),  # Csus2
+            (34, [46, 53, 58, 65]),  # Bbsus2
+            (33, [45, 52, 57, 64]),  # Asus4
+        ],
+        "structural_warning": [
+            (31, [43, 50, 53, 58]),  # Gm7
+            (30, [42, 49, 54, 57]),  # F#dim7 tension
+            (29, [41, 48, 51, 56]),  # Fm7
+            (34, [46, 53, 58, 61]),  # Bbm
+        ],
+        "deep_frontier": [
+            (36, [48, 55, 62, 67]),  # Cadd9
+            (32, [44, 51, 58, 63]),  # Abadd9
+            (34, [46, 53, 60, 65]),  # Bbadd9
+            (31, [43, 50, 57, 62]),  # Gsus2
+        ],
     }
     prog = progressions.get(mood, progressions["mystery_pulse"])
+    is_finance_mood = mood in ("boardroom_tension", "corporate_pulse", "courtroom_dossier")
+    is_science_mood = mood in ("telemetry_pulse", "structural_warning", "deep_frontier")
 
     def add_at(pos_sample: int, clip: np.ndarray, pan: float = 0.0):
         st = _pan_stereo(clip, pan) if clip.ndim == 1 else clip
@@ -187,7 +275,7 @@ def _generate_bgm_track(mood: str) -> np.ndarray:
         if pos_sample < total_samples and end > pos_sample:
             mix[pos_sample:end] += st[: end - pos_sample]
 
-    kick = _soft_kick(amp=0.38 if mood != "arctic_ambient" else 0.22)
+    kick = _soft_kick(amp=0.38 if mood not in ("arctic_ambient", "deep_frontier") else 0.24)
 
     for rep in range(2):
         rep_offset = rep * loop_samples
@@ -203,30 +291,41 @@ def _generate_bgm_track(mood: str) -> np.ndarray:
             for cm in chord_midis[:3]:
                 hz = _midi_to_hz(cm)
                 pad_wave += np.sin(2 * np.pi * hz * t_pad) + 0.35 * np.sin(2 * np.pi * (hz * 1.003) * t_pad)
-            pad_wave = _butter_lowpass(pad_wave * pad_env * 0.075, 950.0, order=2)
+            pad_cutoff = 1180.0 if is_science_mood else (840.0 if is_finance_mood else 950.0)
+            pad_wave = _butter_lowpass(pad_wave * pad_env * 0.075, pad_cutoff, order=2)
             add_at(bar_start, pad_wave, pan=-0.12 if bar_idx % 2 == 0 else 0.12)
 
-            # 小節頭のサブベース＆3拍目シンコペーション
+            # 小節頭のサブベース＆シンコペーション
             bass_hz = _midi_to_hz(bass_midi)
-            add_at(bar_start, _muted_pulse_bass(bass_hz, beat_sec * 1.8, amp=0.45), pan=0.0)
-            if mood in ("mystery_pulse", "tense_geopolitics", "quirky_investigative"):
-                add_at(bar_start + int(round(beat_sec * 2.5 * SR)), _muted_pulse_bass(bass_hz, beat_sec * 1.2, amp=0.32), pan=0.0)
+            add_at(bar_start, _muted_pulse_bass(bass_hz, beat_sec * 1.8, amp=0.48 if is_finance_mood else 0.44), pan=0.0)
+            if mood in ("mystery_pulse", "tense_geopolitics", "quirky_investigative", "boardroom_tension", "corporate_pulse", "structural_warning"):
+                add_at(bar_start + int(round(beat_sec * 2.5 * SR)), _muted_pulse_bass(bass_hz, beat_sec * 1.1, amp=0.34), pan=0.0)
 
-            # 8分音符または16分音符のアルペジオ＆パルス
+            # チャンネル別の楽器レイヤーで音響指紋を完全分離
             sub_steps = 8
             for step in range(sub_steps):
                 step_pos = bar_start + int(round((step * 0.5 * beat_sec) * SR))
                 note_midi = chord_midis[(step + bar_idx) % len(chord_midis)]
-                if mood == "arctic_ambient" and step % 2 == 1:
+                if mood in ("arctic_ambient", "deep_frontier") and step % 2 == 1:
                     continue
                 vel = 0.24 if step % 2 == 0 else 0.15
-                pan_pos = -0.32 if step % 2 == 0 else 0.32
-                add_at(step_pos, _felt_piano_note(_midi_to_hz(note_midi), beat_sec * 0.9, amp=vel), pan=pan_pos)
+                pan_pos = -0.34 if step % 2 == 0 else 0.34
 
-                # ソフトパーカッション
-                if step in (0, 4) and mood != "arctic_ambient":
+                if is_finance_mood:
+                    add_at(step_pos, _synth_pluck_note(_midi_to_hz(note_midi), beat_sec * 0.72, amp=vel * 0.95), pan=pan_pos)
+                elif is_science_mood:
+                    add_at(step_pos, _telemetry_bell_note(_midi_to_hz(note_midi + 12), beat_sec * 0.85, amp=vel * 0.82), pan=pan_pos)
+                else:
+                    add_at(step_pos, _felt_piano_note(_midi_to_hz(note_midi), beat_sec * 0.9, amp=vel), pan=pan_pos)
+
+                # リズム＆パーカッション（チャンネル別キャラクター）
+                if step in (0, 4) and mood not in ("arctic_ambient", "deep_frontier"):
                     add_at(step_pos, kick, pan=0.0)
-                if step % 2 == 1 and mood in ("mystery_pulse", "tense_geopolitics", "quirky_investigative"):
+                if is_finance_mood and step in (2, 6):
+                    add_at(step_pos, _rim_clock_click(amp=0.13, seed=step + bar_idx * 17), pan=0.26 if step == 2 else -0.26)
+                elif is_science_mood and step % 2 == 1:
+                    add_at(step_pos, _soft_tick(amp=0.095, seed=step + bar_idx * 23), pan=-0.28 if step % 4 == 1 else 0.28)
+                elif step % 2 == 1 and mood in ("mystery_pulse", "tense_geopolitics", "quirky_investigative"):
                     add_at(step_pos, _soft_tick(amp=0.07, seed=step + bar_idx * 10), pan=0.22 if step % 4 == 1 else -0.22)
 
     # 空間リバーブを適用して2周目（残響が滑らかに接続している区間）を切り出す
@@ -418,16 +517,25 @@ def _generate_sfx(sfx_name: str) -> np.ndarray:
 
 
 def ensure_audio_assets(force: bool = False) -> None:
-    """全BGMループ（5種）および全Foley/シネマティック効果音（9種）を生成・キャッシュする"""
+    """全BGMループ（11種・3チャンネル分離）および全Foley/シネマティック効果音（13種）を生成・キャッシュする"""
     BGM_DIR.mkdir(parents=True, exist_ok=True)
     SFX_DIR.mkdir(parents=True, exist_ok=True)
 
     moods = (
+        # Ch.1: GeoMystery
         "mystery_pulse",
         "tense_geopolitics",
         "cinematic_discovery",
         "quirky_investigative",
         "arctic_ambient",
+        # Ch.2: Vault & Loophole
+        "boardroom_tension",
+        "corporate_pulse",
+        "courtroom_dossier",
+        # Ch.3: Edge of Failure
+        "telemetry_pulse",
+        "structural_warning",
+        "deep_frontier",
     )
     for m in moods:
         p = BGM_DIR / f"{m}.wav"

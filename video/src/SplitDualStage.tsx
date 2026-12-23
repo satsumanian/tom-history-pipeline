@@ -16,12 +16,13 @@ export const SplitDualStage: React.FC<{
     prevBeat: GeoBeat | null;
     mediaManifest: MediaAsset[];
     geoMeta: TopicGeoMeta;
+    splitBadgeLabel?: string;
     theme: GeoTheme;
     frame: number;
     beatLocalFrame: number;
     beatDurationFrames: number;
     fps: number;
-}> = ({ beat, prevBeat, mediaManifest, geoMeta, theme, frame, beatLocalFrame, beatDurationFrames, fps }) => {
+}> = ({ beat, prevBeat, mediaManifest, geoMeta, splitBadgeLabel = "GEO-SYNC SPLIT", theme, frame, beatLocalFrame, beatDurationFrames, fps }) => {
     const asset =
         mediaManifest.find((m) => m.media_id === beat.archive_media_id) ||
         mediaManifest[0] ||
@@ -177,7 +178,7 @@ export const SplitDualStage: React.FC<{
                     boxShadow: "0 6px 18px rgba(0,0,0,0.5)",
                 }}
             >
-                GEO-SYNC SPLIT
+                {splitBadgeLabel}
             </div>
         </div>
     );

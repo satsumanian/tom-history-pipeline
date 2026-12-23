@@ -13,6 +13,7 @@ import soundfile as sf
 from scipy import signal
 
 from audio_studio import ASSETS_AUDIO_DIR, SR, ensure_audio_assets
+from channels import ChannelConfig, get_channel
 from notifier import save_state, send_management_report
 
 ROOT = Path(__file__).parent
@@ -180,22 +181,30 @@ def prepare_assets(
                 "globe_zoom": "map_whoosh",
                 "split_dual_view": "map_whoosh",
                 "document_highlight": "paper_flip",
-                "archive_collage": "paper_flip",
+                "archive_collage": "shutter_click",
                 "scale_compare": "map_whoosh",
+                "financial_chart": "data_tick",
+                "telemetry_blueprint": "sonar_ping",
             }.get(mode, "data_tick")
             overlay_sfx(fallback_sfx, st, gain_mult=0.85)
 
         # 3. 画面内アニメーションと完全同期するサブビートFoley音
         if mode == "document_highlight":
-            # 紙が開いたあと蛍光マーカーが引かれる瞬間 (+340ms)
             overlay_sfx("marker_swipe", st + 340, gain_mult=0.95)
+        elif mode == "financial_chart":
+            for step_ms in (140, 270, 410):
+                overlay_sfx("data_tick", st + step_ms, gain_mult=0.76)
+            if dur > 1800:
+                overlay_sfx("alarm_pulse", st + int(dur * 0.45), gain_mult=0.58)
+        elif mode == "telemetry_blueprint":
+            overlay_sfx("type_tick", st + 140, gain_mult=0.80)
+            if dur > 1800:
+                overlay_sfx("alarm_pulse", st + int(dur * 0.42), gain_mult=0.68)
         elif mode == "archive_collage":
             overlay_sfx("type_tick", st + 160, gain_mult=0.75)
-            if dur > 2200:
-                # 後半に赤丸＆2枚目小窓が貼られる瞬間 (+46%)
+            if dur > 2000:
                 overlay_sfx("shutter_click", st + int(dur * 0.46), gain_mult=0.82)
         elif mode == "split_dual_view":
-            # 上下スプリット画面が噛み合う瞬間 (+150ms)
             overlay_sfx("shutter_click", st + 150, gain_mult=0.78)
         elif mode == "scale_compare":
             cmp_type = (beat.get("compare") or {}).get("compare_type", "")
@@ -204,7 +213,7 @@ def prepare_assets(
                     overlay_sfx("data_tick", st + step_ms, gain_mult=0.72)
             elif cmp_type == "versus_cards":
                 overlay_sfx("sub_boom", st + 340, gain_mult=0.48)
-        elif mode in ("map_3d_tilt", "globe_zoom") and dur > 2400:
+        elif mode in ("map_3d_tilt", "globe_zoom") and dur > 2200:
             overlay_sfx("chalk_draw", st + 260, gain_mult=0.65)
 
         # 4. 下部字幕で強調マーカー座布団がシュッと伸びる単語タイミングに控えめなマーカー音
@@ -254,13 +263,16 @@ def render_single_mp4(npx_cmd: str, out_mp4: Path, label: str, timeline: dict) -
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    global OUTPUT_DIR, MEDIA_ROOT
+
+    parser = argparse.ArgumentParser(description="Step 3: マルチチャンネル対応・多層音響ミックス＆Remotion書き出し")
+    parser.add_argument("--channel", type=str, default=None, help="対象チャンネルID")
     parser.add_argument("--studio", action="store_true", help="ブラウザでプレビュー画面(Remotion Studio)を開く")
     parser.add_argument(
         "--target",
         choices=["all", "youtube", "tiktok"],
-        default="all",
-        help="書き出す対象 (all=YouTube用42秒版とTikTok用64秒版の両方, youtube=YouTube版のみ, tiktok=TikTok版のみ)",
+        default=None,
+        help="書き出す対象 (youtube=YouTube用約40秒版のみ[デフォルト], all=YouTube+TikTok両方, tiktok=TikTok版のみ)",
     )
     parser.add_argument(
         "--quiet-report",
@@ -269,46 +281,55 @@ def main():
     )
     args = parser.parse_args()
 
+    ch = get_channel(args.channel)
+    OUTPUT_DIR = ch.output_dir
+    MEDIA_ROOT = OUTPUT_DIR / "media"
+    target_mode = (args.target or os.environ.get("RENDER_TARGET", "youtube")).strip().lower()
+    if target_mode not in ("all", "youtube", "tiktok"):
+        target_mode = "youtube"
+
     if not (VIDEO_DIR / "node_modules").exists():
         raise RuntimeError("video/node_modules がありません。先に `cd video && npm install` を実行してください。")
 
     npx_cmd = shutil.which("npx") or ("npx.cmd" if os.name == "nt" else "npx")
 
     if args.studio:
-        prepare_assets()
-        print("[2/2] Starting Remotion Studio (Ctrl+Cで終了)...", flush=True)
+        tl_p = OUTPUT_DIR / "timeline_youtube.json"
+        wav_p = OUTPUT_DIR / "audio" / "preview_youtube.wav"
+        prepare_assets(tl_p if tl_p.exists() else None, wav_p if wav_p.exists() else None)
+        print(f"[2/2] Starting Remotion Studio for [{ch.display_name}] (Ctrl+Cで終了)...", flush=True)
         subprocess.run([npx_cmd, "remotion", "studio", "src/index.ts"], cwd=str(VIDEO_DIR), check=True)
         return
 
-    has_dual = (OUTPUT_DIR / "timeline_youtube.json").exists() and (OUTPUT_DIR / "timeline_tiktok.json").exists()
+    has_yt = (OUTPUT_DIR / "timeline_youtube.json").exists() and (OUTPUT_DIR / "audio" / "preview_youtube.wav").exists()
+    has_tt = (OUTPUT_DIR / "timeline_tiktok.json").exists() and (OUTPUT_DIR / "audio" / "preview_tiktok.wav").exists()
     targets: list[tuple[str, Path, Path, Path]] = []
 
-    if has_dual:
-        if args.target in ("all", "youtube"):
-            targets.append(
-                (
-                    "YouTube Shorts (~42s)",
-                    OUTPUT_DIR / "timeline_youtube.json",
-                    OUTPUT_DIR / "audio" / "preview_youtube.wav",
-                    OUTPUT_DIR / "final_youtube.mp4",
-                )
-            )
-        if args.target in ("all", "tiktok"):
-            targets.append(
-                (
-                    "TikTok 1min+ (~65s)",
-                    OUTPUT_DIR / "timeline_tiktok.json",
-                    OUTPUT_DIR / "audio" / "preview_tiktok.wav",
-                    OUTPUT_DIR / "final_tiktok.mp4",
-                )
-            )
-    else:
+    if has_yt and target_mode in ("all", "youtube"):
         targets.append(
             (
-                "Single Master",
+                f"YouTube Shorts [{ch.display_name}]",
+                OUTPUT_DIR / "timeline_youtube.json",
+                OUTPUT_DIR / "audio" / "preview_youtube.wav",
+                OUTPUT_DIR / "final_youtube.mp4",
+            )
+        )
+    if has_tt and target_mode in ("all", "tiktok"):
+        targets.append(
+            (
+                f"TikTok 1min+ [{ch.display_name}]",
+                OUTPUT_DIR / "timeline_tiktok.json",
+                OUTPUT_DIR / "audio" / "preview_tiktok.wav",
+                OUTPUT_DIR / "final_tiktok.mp4",
+            )
+        )
+    if not targets:
+        targets.append(
+            (
+                f"Single Master [{ch.display_name}]",
                 OUTPUT_DIR / "timeline.json",
                 OUTPUT_DIR / "audio" / "preview_full.wav",
-                OUTPUT_DIR / "final.mp4",
+                OUTPUT_DIR / "final_youtube.mp4",
             )
         )
 
@@ -318,7 +339,7 @@ def main():
     for label, tl_p, wav_p, mp4_p in targets:
         tl = prepare_assets(timeline_path=tl_p, preview_wav=wav_p)
         last_timeline = tl
-        save_state("render", "running", {"episode_id": tl["episode_id"], "target": label, "total_frames": tl["total_frames"]})
+        save_state("render", "running", {"episode_id": tl["episode_id"], "target": label, "total_frames": tl["total_frames"]}, channel=ch)
         size_mb = render_single_mp4(npx_cmd, mp4_p, label, tl)
         rendered_results.append(
             {
@@ -329,30 +350,33 @@ def main():
             }
         )
 
-    # 既存の final.mp4 参照とも互換性を保つため、最新レンダリング（TikTokフル尺優先）を final.mp4 にも同期
-    if (OUTPUT_DIR / "final_tiktok.mp4").exists() and args.target in ("all", "tiktok"):
-        shutil.copy2(OUTPUT_DIR / "final_tiktok.mp4", OUTPUT_DIR / "final.mp4")
-    elif (OUTPUT_DIR / "final_youtube.mp4").exists() and args.target == "youtube":
+    # 後方互換のため final.mp4 へも同期
+    if (OUTPUT_DIR / "final_youtube.mp4").exists() and target_mode == "youtube":
         shutil.copy2(OUTPUT_DIR / "final_youtube.mp4", OUTPUT_DIR / "final.mp4")
+    elif (OUTPUT_DIR / "final_tiktok.mp4").exists() and target_mode in ("all", "tiktok"):
+        shutil.copy2(OUTPUT_DIR / "final_tiktok.mp4", OUTPUT_DIR / "final.mp4")
 
     save_state(
         "render",
         "completed",
         {"episode_id": last_timeline["episode_id"], "outputs": rendered_results},
+        channel=ch,
     )
     summary_lines = ", ".join(f"{r['label']}: {r['duration_sec']}s ({r['size_mb']}MB)" for r in rendered_results)
     if not args.quiet_report:
         send_management_report(
             event="video_rendered",
-            title=f"デュアル動画レンダリング完了: {last_timeline['title']}",
+            title=f"動画レンダリング完了: {last_timeline['title']}",
             message=f"Episode `{last_timeline['episode_id']}` の書き出しが完了しました（{summary_lines}）。",
             data={
                 "episode_id": last_timeline["episode_id"],
+                "series_badge": last_timeline.get("series_badge", ""),
                 "visual_theme": last_timeline.get("visual_theme"),
                 "outputs": rendered_results,
             },
+            channel=ch,
         )
-    print(f"\n[Done] Rendered outputs: {summary_lines}", flush=True)
+    print(f"\n[Done/{ch.display_name}] Rendered outputs: {summary_lines}", flush=True)
 
 
 if __name__ == "__main__":

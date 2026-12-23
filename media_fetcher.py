@@ -16,13 +16,12 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+from channels import ChannelConfig, get_channel
+
 load_dotenv()
 
 ROOT = Path(__file__).parent
-OUTPUT_DIR = ROOT / "output"
-MEDIA_ROOT = OUTPUT_DIR / "media"
-
-USER_AGENT = "GeoMysteryPipeline/2.0 (educational documentary project)"
+USER_AGENT = "AtlasCastDocumentaryPipeline/3.0 (educational documentary project)"
 
 # 映像素材として不向きなファイル名パターン（旗・紋章・アイコン・SVG系など）
 EXCLUDE_NAME_PATTERNS = re.compile(
@@ -189,25 +188,46 @@ def _download_image_bytes(url: str) -> bytes | None:
 
 
 def _select_with_gemini_vision(
-    topic: dict[str, Any], candidates: list[dict[str, Any]], max_picks: int = 5
+    topic: dict[str, Any],
+    candidates: list[dict[str, Any]],
+    max_picks: int = 5,
+    channel: ChannelConfig | None = None,
 ) -> list[dict[str, Any]]:
     """ダウンロード済み候補画像を Gemini Vision に一括提示し、映像映えする写真を選別する"""
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    ch = channel or get_channel()
+    api_key = ch.get_shared_env("GEMINI_API_KEY")
     if not api_key or not candidates:
         return candidates[:max_picks]
 
     client = genai.Client(api_key=api_key)
     hook_text = topic.get("hook_paradox") or topic.get("hook_angle", "")
+    if ch.channel_id == "money_loopholes":
+        prefer_hint = (
+            "PREFER: real storefront/product/aircraft/headquarters photos, real courtroom/financial buildings, "
+            "historic stock exchange or news archive photos that immediately tell the story at 0.0 seconds."
+        )
+    elif ch.channel_id == "extreme_science":
+        prefer_hint = (
+            "PREFER: dramatic NASA/spacecraft/bridge/skyscraper/cockpit/ocean/engineering structure photos "
+            "and real archival incident documentation that immediately grab visual attention."
+        )
+    else:
+        prefer_hint = (
+            "PREFER: dramatic real landscape photographs, satellite views, historical photos, borders/signs/monuments "
+            "that grab viewer attention on frame 1."
+        )
+
     parts: list[Any] = [
         (
-            f"You are selecting real documentary archival photographs/satellite views/maps for a YouTube Short & TikTok.\n"
+            f"You are selecting real documentary archival photographs for a viral YouTube Short ({ch.niche_label}).\n"
             f"TOPIC: {topic['id']} ({topic['region_label']})\n"
-            f"ANGLE: {hook_text}\n\n"
+            f"HOOK: {hook_text}\n\n"
             f"Select the TOP {max_picks} visually compelling, sharp, authentic images from the numbered candidates below.\n"
-            "PREFER: real landscape photographs, satellite views, historical photos, borders/signs/monuments.\n"
-            "REJECT: blurry portraits, generic white-background charts, walls of illegible text, unrelated clipart.\n"
+            f"{prefer_hint}\n"
+            "RANK #1 MUST be the strongest, highest-contrast real photo suitable for a 0.0-second scroll-stopping opener.\n"
+            "REJECT: blurry portraits, generic white-background text slides, walls of illegible text, unrelated clipart.\n"
             "For each pick, write a concrete 1-sentence `visual_description` describing what is ACTUALLY visible in the photo, "
-            "and a punchy 2-5 word uppercase `suggested_caption` (e.g., 'BIR TAWIL DESERT, EGYPT')."
+            "and a punchy 2-5 word uppercase `suggested_caption`."
         )
     ]
 
@@ -263,10 +283,16 @@ def _select_with_gemini_vision(
     return candidates[:max_picks]
 
 
-def prepare_topic_media(topic: dict[str, Any], force_refresh: bool = False) -> list[dict[str, Any]]:
+def prepare_topic_media(
+    topic: dict[str, Any],
+    force_refresh: bool = False,
+    channel: str | ChannelConfig | None = None,
+) -> list[dict[str, Any]]:
     """トピック用の検証済み実在画像をダウンロード＆キャッシュし、マニフェストを返す"""
+    ch = channel if isinstance(channel, ChannelConfig) else get_channel(channel)
+    media_root = ch.output_dir / "media"
     ep_id = topic["id"]
-    ep_dir = MEDIA_ROOT / ep_id
+    ep_dir = media_root / ep_id
     manifest_path = ep_dir / "media_manifest.json"
 
     if manifest_path.exists() and not force_refresh:
@@ -279,10 +305,12 @@ def prepare_topic_media(topic: dict[str, Any], force_refresh: bool = False) -> l
             pass
 
     ep_dir.mkdir(parents=True, exist_ok=True)
-    print(f"  [Media] Searching Wikimedia & Wikipedia for `{ep_id}`...", flush=True)
+    print(f"  [Media/{ch.channel_id}] Searching Wikimedia & Wikipedia for `{ep_id}`...", flush=True)
 
     wiki_files = _search_wikipedia_images(topic.get("wiki_titles", []))
-    commons_files = _search_commons_queries(topic.get("media_queries", []), limit_per_query=4)
+    raw_queries = list(topic.get("media_queries") or []) + list(topic.get("image_queries") or [])
+    dedup_queries = list(dict.fromkeys(q.strip() for q in raw_queries if q and q.strip()))
+    commons_files = _search_commons_queries(dedup_queries, limit_per_query=4)
 
     # 重複排除しつつ Wikipedia 代表写真を優先配置
     seen_titles: set[str] = set()
@@ -299,7 +327,7 @@ def prepare_topic_media(topic: dict[str, Any], force_refresh: bool = False) -> l
         manifest_path.write_text("[]", encoding="utf-8")
         return []
 
-    # 上位11枚をメモリダウンロードして Gemini Vision で品質選定（1分超え動画向けに5枚厳選）
+    # 上位11枚をメモリダウンロードして Gemini Vision で品質選定（5枚厳選）
     candidates: list[dict[str, Any]] = []
     for item in infos[:11]:
         raw = _download_image_bytes(item["url"])
@@ -307,7 +335,7 @@ def prepare_topic_media(topic: dict[str, Any], force_refresh: bool = False) -> l
             item["_bytes"] = raw
             candidates.append(item)
 
-    selected = _select_with_gemini_vision(topic, candidates, max_picks=5)
+    selected = _select_with_gemini_vision(topic, candidates, max_picks=5, channel=ch)
 
     manifest: list[dict[str, Any]] = []
     for idx, item in enumerate(selected, 1):
@@ -346,5 +374,11 @@ def prepare_topic_media(topic: dict[str, Any], force_refresh: bool = False) -> l
 
 
 if __name__ == "__main__":
-    topics = json.loads((ROOT / "topics.json").read_text(encoding="utf-8"))
-    prepare_topic_media(topics[0], force_refresh=True)
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--channel", type=str, default=None)
+    ns = ap.parse_args()
+    ch_cfg = get_channel(ns.channel)
+    topics = json.loads(ch_cfg.topics_path.read_text(encoding="utf-8"))
+    prepare_topic_media(topics[0], force_refresh=True, channel=ch_cfg)

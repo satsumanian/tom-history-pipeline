@@ -1,20 +1,22 @@
-"""Step 4: 米国ゴールデンタイム基準・マルチプラットフォーム完全自動配信＆Muse司令塔連携モジュール
+"""Step 4: マルチチャンネル対応・米国ゴールデンタイム自動配信＆YouTube自動議論コメント投稿モジュール
 
-1. 米国視聴者ピーク時間自動計算 (`America/New_York` 基準・夏時間EDT/冬時間EST自動追従)
-   - 米国平日 (月〜金): 17:15 ET (東海岸・中部の終業/放課後ラッシュ〜西海岸夕方ピークまで連続波及)
-   - 米国週末 (土・日): 15:15 ET (東海岸15時〜西海岸12時の全米同時アクティブ帯)
-2. YouTube Shorts (`output/final_youtube.mp4`) を YouTube Data API v3 で米国ピーク時刻へ自動公開予約 (`publishAt`)
-3. TikTok 1分超え版 (`output/final_tiktok.mp4`) の完全自動投稿エンジン
-   - ルートA (完全無料・公式直結): TikTok Content Posting API v2 (`creator_info/query` 事前検証 + `PUBLIC_TO_EVERYONE` 自動公開 / 審査中は自動でアプリ通知 `inbox` へ安全フォールバック + トークンローテーション永続化)
-   - ルートB (審査待ちゼロブリッジ): Upload-Post API (`UPLOAD_POST_API_KEY` 設定時)
-   - 夕方(17:15 JST)の生成時は米国深夜(3:30 AM ET)での即時投稿を避けて予約キューへ保存し、
-     米国ゴールデンタイム到来時に `--flush-scheduled-tiktok` で自動公開する2段階クラウド配信に対応。
-4. Google Drive バックアップ保存・X ワンタップ投稿URL・Muse司令塔ブリーフィングカード送信。
+1. チャンネル別の米国ゴールデンタイム自動計算＋決定論的ランダムジッター（0〜11分揺らぎ）
+   - Ch.1 (geo_mystery):      平日 17:15 ET / 週末 15:15 ET
+   - Ch.2 (money_loopholes):  平日 12:15 ET / 週末 11:30 ET
+   - Ch.3 (extreme_science):  平日 19:35 ET / 週末 18:10 ET
+   ※ 3アカウントが毎日同時刻に一斉投稿するクロスチャンネルBot指紋を回避。
+2. YouTube Data API v3 で YouTube Shorts を米国ピーク時刻へ予約公開 (`publishAt`)。
+3. YouTube Data API v3 (`commentThreads.insert`) で投稿主の二択議論コメントを1件目に自動書き込み
+   （`youtube.force-ssl` 未付与時はエラー停止せず安全スキップ＋Museカードにコピー用テキストを表示）。
+4. 将来のTikTok 3アカウント運用に備え、公式API v2（Direct/Inbox）および Upload-Post ブリッジを
+   チャンネル完全分離でサポート（`ENABLE_TIKTOK_PUBLISH=false` 時はYouTube集中モードとしてスキップ）。
 """
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -29,9 +31,9 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
+from channels import ChannelConfig, get_channel, list_channel_ids
 from notifier import JST, save_state, send_management_report
 from tiktok_token_store import (
-    ENC_TOKEN_PATH,
     TikTokAuthExpiredError,
     exchange_refresh_token,
     load_encrypted_tiktok_token,
@@ -39,62 +41,48 @@ from tiktok_token_store import (
 
 load_dotenv()
 
-ROOT = Path(__file__).parent
-OUTPUT_DIR = ROOT / "output"
-SCRIPT_PATH = OUTPUT_DIR / "script.json"
-TIMELINE_YT_PATH = OUTPUT_DIR / "timeline_youtube.json"
-TIMELINE_TT_PATH = OUTPUT_DIR / "timeline_tiktok.json"
-TIMELINE_SINGLE_PATH = OUTPUT_DIR / "timeline.json"
-RECEIPT_PATH = OUTPUT_DIR / "publish_receipt.json"
-PENDING_TIKTOK_PATH = OUTPUT_DIR / "pending_tiktok_publish.json"
-TIKTOK_TOKEN_STATE_PATH = OUTPUT_DIR / "tiktok_token_state.json"
-
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
-DEFAULT_DRIVE_FOLDER_NAME = "GeoMystery_AutoUploads"
 
 
-def has_google_credentials() -> bool:
-    """Google OAuth 3点セットが環境変数に設定されているか判定する"""
-    return all(
-        bool(os.environ.get(k, "").strip())
-        for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN")
+def has_google_credentials(ch: ChannelConfig) -> bool:
+    """指定チャンネル用の Google OAuth 3点セットが設定されているか厳密判定する"""
+    return bool(
+        ch.get_shared_env("GOOGLE_CLIENT_ID")
+        and ch.get_shared_env("GOOGLE_CLIENT_SECRET")
+        and ch.get_isolated_env("GOOGLE_REFRESH_TOKEN")
     )
 
 
-def has_tiktok_official_credentials() -> bool:
-    """TikTok Content Posting API v2 認証情報が設定されているか判定する"""
+def has_tiktok_official_credentials(ch: ChannelConfig) -> bool:
+    """指定チャンネル用の TikTok Content Posting API v2 認証情報が設定されているか判定する"""
+    plain_path = ch.output_dir / "tiktok_token_state.json"
     has_refresh = (
-        bool(os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip())
-        or TIKTOK_TOKEN_STATE_PATH.exists()
-        or ENC_TOKEN_PATH.exists()
+        bool(ch.get_isolated_env("TIKTOK_REFRESH_TOKEN"))
+        or plain_path.exists()
+        or ch.enc_tiktok_token_path.exists()
     )
-    return (
-        bool(os.environ.get("TIKTOK_CLIENT_KEY", "").strip())
-        and bool(os.environ.get("TIKTOK_CLIENT_SECRET", "").strip())
-        and has_refresh
-    )
+    return bool(ch.get_shared_env("TIKTOK_CLIENT_KEY") and ch.get_shared_env("TIKTOK_CLIENT_SECRET") and has_refresh)
 
 
-def has_upload_post_credentials() -> bool:
-    """審査不要ブリッジ Upload-Post API の認証情報が設定されているか判定する"""
-    return bool(os.environ.get("UPLOAD_POST_API_KEY", "").strip()) and bool(
-        os.environ.get("UPLOAD_POST_USER", "").strip()
-    )
+def has_upload_post_credentials(ch: ChannelConfig) -> bool:
+    """指定チャンネル用の Upload-Post API 認証情報が設定されているか判定する"""
+    return bool(ch.get_shared_env("UPLOAD_POST_API_KEY") and ch.get_isolated_env("UPLOAD_POST_USER"))
 
 
-def has_any_tiktok_auto_credentials() -> bool:
-    """TikTok 自動投稿（公式API または Upload-Post ブリッジ）が利用可能か判定する"""
-    return has_tiktok_official_credentials() or has_upload_post_credentials()
+def has_any_tiktok_auto_credentials(ch: ChannelConfig) -> bool:
+    if os.environ.get("ENABLE_TIKTOK_PUBLISH", "false").strip().lower() != "true":
+        return False
+    return has_tiktok_official_credentials(ch) or has_upload_post_credentials(ch)
 
 
-def build_google_credentials() -> Credentials:
-    """Refresh Token から有効な Google OAuth Credentials を構築・自動更新する"""
+def build_google_credentials(ch: ChannelConfig) -> Credentials:
+    """チャンネル固有の Refresh Token から有効な Google OAuth Credentials を構築する"""
     creds = Credentials(
         token=None,
-        refresh_token=os.environ["GOOGLE_REFRESH_TOKEN"].strip(),
+        refresh_token=ch.get_isolated_env("GOOGLE_REFRESH_TOKEN"),
         token_uri=GOOGLE_TOKEN_URI,
-        client_id=os.environ["GOOGLE_CLIENT_ID"].strip(),
-        client_secret=os.environ["GOOGLE_CLIENT_SECRET"].strip(),
+        client_id=ch.get_shared_env("GOOGLE_CLIENT_ID"),
+        client_secret=ch.get_shared_env("GOOGLE_CLIENT_SECRET"),
     )
     creds.refresh(Request())
     return creds
@@ -108,16 +96,18 @@ def _parse_hm(raw: str, default_h: int, default_m: int) -> tuple[int, int]:
         return default_h, default_m
 
 
-def compute_us_prime_publish_time() -> dict:
-    """米国視聴者の再生数が最も伸びるゴールデンタイム（夏時間EDT/冬時間EST・平日/週末対応）を算出する"""
+def compute_us_prime_publish_time(ch: ChannelConfig, episode_id: str = "") -> dict:
+    """チャンネル固有の米国ゴールデンタイム（夏時間EDT/冬時間EST・平日/週末・ジッター付き）を算出する"""
     tz_name = os.environ.get("TARGET_PUBLISH_TIMEZONE", "America/New_York").strip() or "America/New_York"
     try:
         us_tz = ZoneInfo(tz_name)
     except Exception:
         us_tz = timezone(timedelta(hours=-5))
 
-    wk_h, wk_m = _parse_hm(os.environ.get("US_PUBLISH_AT_WEEKDAY", "17:15"), 17, 15)
-    we_h, we_m = _parse_hm(os.environ.get("US_PUBLISH_AT_WEEKEND", "15:15"), 15, 15)
+    wk_raw = ch.get_isolated_env("US_PUBLISH_AT_WEEKDAY") or ch.weekday_publish_et
+    we_raw = ch.get_isolated_env("US_PUBLISH_AT_WEEKEND") or ch.weekend_publish_et
+    wk_h, wk_m = _parse_hm(wk_raw, 17, 15)
+    we_h, we_m = _parse_hm(we_raw, 15, 15)
 
     try:
         min_hours = float(os.environ.get("YOUTUBE_MIN_REVIEW_HOURS", "2.0"))
@@ -128,13 +118,21 @@ def compute_us_prime_publish_time() -> dict:
     now_us = now_utc.astimezone(us_tz)
     min_ready_utc = now_utc + timedelta(hours=max(0.25, min_hours))
 
-    # 今日または明日の米国スロットのうち、最低レビュー猶予時間を満たす直近のゴールデンタイムを選択
+    # クロスチャンネルBot指紋回避：Ch.2/Ch.3（および任意有効化時）に0〜11分の自然な決定論的揺らぎを加える
+    jitter_min = 0
+    if ch.jitter_seed_offset > 0 or os.environ.get("ENABLE_PUBLISH_JITTER", "true").strip().lower() == "true":
+        seed_src = f"{ch.channel_id}:{episode_id}:{now_us.date().isoformat()}".encode("utf-8")
+        digest_num = int(hashlib.sha256(seed_src).hexdigest()[:6], 16)
+        jitter_min = 0 if ch.channel_id == "geo_mystery" else ((digest_num + ch.jitter_seed_offset) % 11)
+
     selected_us = None
     for day_offset in range(0, 3):
         cand_date = (now_us + timedelta(days=day_offset)).date()
         is_weekend = cand_date.weekday() >= 5
         hh, mm = (we_h, we_m) if is_weekend else (wk_h, wk_m)
-        cand_us = datetime(cand_date.year, cand_date.month, cand_date.day, hh, mm, 0, tzinfo=us_tz)
+        cand_us = datetime(cand_date.year, cand_date.month, cand_date.day, hh, mm, 0, tzinfo=us_tz) + timedelta(
+            minutes=jitter_min
+        )
         if cand_us.astimezone(timezone.utc) >= min_ready_utc:
             selected_us = cand_us
             break
@@ -153,51 +151,55 @@ def compute_us_prime_publish_time() -> dict:
         "publish_at_et": et_str,
         "publish_at_jst": jst_str,
         "publish_at_display": f"{et_str} (日本時間 {jst_str})",
+        "jitter_minutes": jitter_min,
     }
 
 
-def build_social_metadata(script: dict) -> dict:
-    """script.json から米国視聴者向けの YouTube / TikTok / X 最適化メタデータを生成する"""
-    raw_title = script.get("title", "The Strangest Border Mystery on Earth").strip()
-    if "#shorts" not in raw_title.lower() and len(raw_title) <= 91:
-        yt_title = f"{raw_title} #Shorts"
-    else:
-        yt_title = raw_title[:100]
+def build_social_metadata(script: dict, ch: ChannelConfig) -> dict:
+    """script.json から米国視聴者向けの高CTR YouTube / TikTok / X メタデータと自動コメント本文を生成する"""
+    raw_title = re.sub(r"\s*#shorts\b", "", script.get("title", f"{ch.brand_name} Mystery"), flags=re.IGNORECASE).strip()
+    yt_title = raw_title[:100]
 
     beats = script.get("beats", [])
     hook_line = beats[0]["line"].strip() if beats else raw_title
-    region_label = script.get("region_label", "WORLD MAP")
+    region_label = script.get("region_label", ch.brand_name.upper())
+    series_badge = script.get("series_badge", ch.series_prefix)
 
     base_desc = script.get("youtube_description", "").strip()
-    tag_block = "#Shorts #Geography #History #MapMystery #Geopolitics #DidYouKnow"
-    yt_description = "\n\n".join(
-        part for part in [hook_line, base_desc, f"Region: {region_label}", tag_block] if part
-    )[:4900]
+    tag_block = ch.default_youtube_hashtags
+    engagement_comment = (script.get("engagement_comment") or "").strip()
 
-    tt_hashtags = "#geography #history #mapmystery #geopolitics #learntok #didyouknow #worldmap"
-    tiktok_caption = f"{hook_line}\n\n{raw_title} ({region_label})\n{tt_hashtags}"
+    desc_parts = [
+        hook_line,
+        base_desc,
+        f"Series: {series_badge} | Focus: {region_label}",
+        tag_block,
+    ]
+    yt_description = "\n\n".join(p for p in desc_parts if p)[:4900]
 
+    tiktok_caption = f"{hook_line}\n\n{raw_title} ({series_badge})\n{ch.default_tiktok_hashtags}"
     x_base = script.get("x_post_caption", "").strip() or f"{hook_line}\n\n{raw_title}"
+
     return {
         "raw_title": raw_title,
+        "series_badge": series_badge,
         "hook_line": hook_line,
         "region_label": region_label,
         "youtube_title": yt_title,
         "youtube_description": yt_description,
-        "youtube_tags": ["Shorts", "Geography", "History", "Maps", "Geopolitics", "Mystery", "Facts"],
+        "youtube_tags": list(ch.default_youtube_tags),
+        "engagement_comment": engagement_comment,
         "tiktok_caption": tiktok_caption,
         "x_caption_base": x_base,
     }
 
 
 def build_x_intent_url(x_caption_base: str, youtube_url: str | None) -> str:
-    """Museから1タップでX投稿画面を開ける Intent URL を構築する"""
     text = f"{x_caption_base}\n{youtube_url}" if youtube_url else x_caption_base
     return f"https://x.com/intent/post?text={urllib.parse.quote(text[:275])}"
 
 
 def _execute_resumable_upload(request, label: str) -> dict:
-    """チャンク分割アップロードを実行し、一時的な5xxエラーをリトライする"""
     response = None
     retry = 0
     while response is None:
@@ -222,19 +224,18 @@ def upload_to_youtube(
     mp4_path: Path,
     meta: dict,
     privacy_mode: str,
+    ch: ChannelConfig,
     us_schedule: dict | None = None,
 ) -> dict:
-    """YouTube Data API v3 で YouTube Shorts 動画をアップロード（米国ピーク時刻へ予約公開対応）する"""
+    """YouTube Data API v3 で YouTube Shorts をアップロード（米国ピーク時刻へ予約公開対応）する"""
     youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
-    category_id = os.environ.get("YOUTUBE_CATEGORY_ID", "27").strip() or "27"
+    category_id = ch.get_isolated_env("YOUTUBE_CATEGORY_ID") or ch.youtube_category_id
 
-    status_body: dict = {
-        "selfDeclaredMadeForKids": False,
-    }
+    status_body: dict = {"selfDeclaredMadeForKids": False}
     sched_info = None
     mode_norm = privacy_mode.lower().strip()
     if mode_norm == "scheduled":
-        sched_info = us_schedule or compute_us_prime_publish_time()
+        sched_info = us_schedule or compute_us_prime_publish_time(ch)
         status_body["privacyStatus"] = "private"
         status_body["publishAt"] = sched_info["publish_at_utc"]
     elif mode_norm in ("public", "private", "unlisted"):
@@ -257,8 +258,8 @@ def upload_to_youtube(
 
     media = MediaFileUpload(str(mp4_path), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True)
     req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
-    print(f"[Publish/YouTube] Uploading {mp4_path.name} (mode={mode_norm})...", flush=True)
-    res = _execute_resumable_upload(req, "YouTube")
+    print(f"[Publish/YouTube/{ch.display_name}] Uploading {mp4_path.name} (mode={mode_norm}, cat={category_id})...", flush=True)
+    res = _execute_resumable_upload(req, f"YouTube/{ch.channel_id}")
 
     vid = res["id"]
     out = {
@@ -270,16 +271,79 @@ def upload_to_youtube(
     }
     if sched_info:
         out.update(sched_info)
-    print(f"  [YouTube Done] {out['watch_url']}", flush=True)
+    print(f"  [YouTube Done/{ch.display_name}] {out['watch_url']}", flush=True)
     return out
 
 
-def _ensure_drive_folder(drive, folder_name: str) -> str:
-    """Google Drive 上の保存先フォルダIDを取得（未作成なら自動作成）する"""
-    explicit_id = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
+def post_youtube_engagement_comment(
+    creds: Credentials,
+    video_id: str,
+    comment_text: str,
+    ch: ChannelConfig,
+) -> dict:
+    """YouTube Data API v3 (`commentThreads.insert`) で投稿主の二択議論コメントを自動書き込みする"""
+    clean_text = (comment_text or "").strip()
+    if not clean_text:
+        return {"status": "skipped_empty"}
+    if os.environ.get("ENABLE_AUTO_COMMENT", "true").strip().lower() == "false":
+        return {"status": "disabled"}
+
+    youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+    body = {
+        "snippet": {
+            "videoId": video_id,
+            "topLevelComment": {
+                "snippet": {
+                    "textOriginal": clean_text[:9500],
+                }
+            },
+        }
+    }
+
+    # アップロード直後の動画処理反映待ちを考慮して最大3回リトライ
+    last_err = ""
+    for attempt, delay_s in enumerate((4, 8, 12), 1):
+        time.sleep(delay_s)
+        try:
+            print(f"[Publish/Comment/{ch.display_name}] 投稿主コメントを書き込み中 (試行 {attempt}/3)...", flush=True)
+            res = youtube.commentThreads().insert(part="snippet", body=body).execute()
+            cid = res.get("id", "")
+            print(f"  [Comment Done/{ch.display_name}] comment_id={cid}", flush=True)
+            return {
+                "status": "posted",
+                "comment_id": cid,
+                "text": clean_text,
+            }
+        except HttpError as e:
+            err_body = e.content.decode("utf-8", errors="ignore") if getattr(e, "content", None) else str(e)
+            last_err = f"HTTP {e.resp.status}: {err_body[:240]}"
+            if e.resp.status == 403 and any(k in err_body.lower() for k in ("insufficient", "scope", "forbidden", "permission")):
+                print(
+                    f"  [Comment Skipped/{ch.display_name}] `youtube.force-ssl` 権限未付与のためスキップしました。"
+                    f"(`python auth_setup.py --channel {ch.channel_id}` で有効化可能)",
+                    flush=True,
+                )
+                return {"status": "skipped_scope", "reason": "youtube.force-ssl scope not granted yet", "text": clean_text}
+            if e.resp.status == 403 and "commentsDisabled" in err_body:
+                return {"status": "skipped_disabled", "reason": "Comments disabled on video", "text": clean_text}
+            if attempt < 3 and e.resp.status in (400, 404, 500, 502, 503):
+                print(f"  [Comment Retry] 動画処理反映待ち ({e.resp.status}) のため再試行します...", flush=True)
+                continue
+            break
+        except Exception as e:
+            last_err = str(e)
+            break
+
+    print(f"  [Comment Warning/{ch.display_name}] 自動コメント書き込み失敗（動画投稿は成功済み）: {last_err}", flush=True)
+    return {"status": "failed", "reason": last_err, "text": clean_text}
+
+
+def _ensure_drive_folder(drive, ch: ChannelConfig) -> str:
+    explicit_id = ch.get_isolated_env("GDRIVE_FOLDER_ID")
     if explicit_id:
         return explicit_id
 
+    folder_name = ch.drive_folder_name
     q = f"mimeType='application/vnd.google-apps.folder' and name='{folder_name}' and trashed=false"
     res = drive.files().list(q=q, spaces="drive", fields="files(id, name)", pageSize=5).execute()
     files = res.get("files", [])
@@ -294,68 +358,50 @@ def _ensure_drive_folder(drive, folder_name: str) -> str:
     return created["id"]
 
 
-def upload_to_gdrive(creds: Credentials, mp4_path: Path, remote_filename: str) -> dict:
-    """TikTok 1分超えMP4を Google Drive 専用フォルダへバックアップ＆スマホ確認用に保存する"""
+def upload_to_gdrive(creds: Credentials, mp4_path: Path, remote_filename: str, ch: ChannelConfig) -> dict:
     try:
         drive = build("drive", "v3", credentials=creds, cache_discovery=False)
-        folder_id = _ensure_drive_folder(drive, DEFAULT_DRIVE_FOLDER_NAME)
-
+        folder_id = _ensure_drive_folder(drive, ch)
         q = f"name='{remote_filename}' and '{folder_id}' in parents and trashed=false"
         existing = drive.files().list(q=q, spaces="drive", fields="files(id)", pageSize=1).execute().get("files", [])
 
         media = MediaFileUpload(str(mp4_path), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True)
-        print(f"[Publish/Drive] Uploading {remote_filename} to Google Drive...", flush=True)
-
         if existing:
-            file_id = existing[0]["id"]
-            req = drive.files().update(
-                fileId=file_id,
-                media_body=media,
-                fields="id, name, webViewLink, webContentLink",
-            )
+            req = drive.files().update(fileId=existing[0]["id"], media_body=media, fields="id, name, webViewLink, webContentLink")
         else:
             req = drive.files().create(
                 body={"name": remote_filename, "parents": [folder_id]},
                 media_body=media,
                 fields="id, name, webViewLink, webContentLink",
             )
-
-        res = _execute_resumable_upload(req, "GDrive")
+        res = _execute_resumable_upload(req, f"GDrive/{ch.channel_id}")
         fid = res["id"]
-        view_url = res.get("webViewLink") or f"https://drive.google.com/file/d/{fid}/view"
-        dl_url = res.get("webContentLink") or f"https://drive.google.com/uc?id={fid}&export=download"
-        print(f"  [GDrive Done] {view_url}", flush=True)
         return {
             "status": "uploaded",
             "file_id": fid,
             "folder_id": folder_id,
-            "view_url": view_url,
-            "download_url": dl_url,
+            "view_url": res.get("webViewLink") or f"https://drive.google.com/file/d/{fid}/view",
+            "download_url": res.get("webContentLink") or f"https://drive.google.com/uc?id={fid}&export=download",
         }
     except HttpError as e:
-        print(f"  [GDrive Skipped] Google Drive API 未有効またはスコープ未付与のためスキップしました ({e.resp.status})。", flush=True)
         return {"status": "skipped", "reason": f"HTTP {e.resp.status}"}
     except Exception as e:
-        print(f"  [GDrive Warning] アップロード失敗（パイプラインは継続します）: {e}", flush=True)
         return {"status": "failed", "reason": str(e)}
 
 
-def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
-    """TikTok Official Content Posting API v2 で完全自動公開 (PUBLIC_TO_EVERYONE) または Inbox 通知送信を行う"""
-    client_key = os.environ["TIKTOK_CLIENT_KEY"].strip()
-    client_secret = os.environ["TIKTOK_CLIENT_SECRET"].strip()
-    post_mode = os.environ.get("TIKTOK_POST_MODE", "auto_direct").strip().lower()
-    desired_privacy = os.environ.get("TIKTOK_PRIVACY_LEVEL", "PUBLIC_TO_EVERYONE").strip().upper()
+def upload_to_tiktok_official(mp4_path: Path, caption: str, ch: ChannelConfig) -> dict:
+    """TikTok Official Content Posting API v2 でチャンネル別に自動公開または Inbox 送信を行う"""
+    client_key = ch.get_shared_env("TIKTOK_CLIENT_KEY")
+    client_secret = ch.get_shared_env("TIKTOK_CLIENT_SECRET")
+    post_mode = (ch.get_shared_env("TIKTOK_POST_MODE", "auto_direct") or "auto_direct").lower()
+    desired_privacy = (ch.get_shared_env("TIKTOK_PRIVACY_LEVEL", "PUBLIC_TO_EVERYONE") or "PUBLIC_TO_EVERYONE").upper()
 
-    # 単発ローテーション対応の暗号化ストア経由で access_token を取得＆新 refresh_token を即時保存
-    access_token = exchange_refresh_token(client_key, client_secret)
-
+    access_token = exchange_refresh_token(client_key, client_secret, channel=ch)
     auth_headers = {
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json; charset=UTF-8",
     }
 
-    # TikTok API v2 必須ステップ: creator_info/query で公開権限リスト (privacy_level_options) を確認
     creator_res = requests.post(
         "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
         headers=auth_headers,
@@ -374,7 +420,6 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
         stitch_disabled = bool(c_data.get("stitch_disabled", False))
 
     file_size = mp4_path.stat().st_size
-    # TikTok FILE_UPLOAD 仕様: 64MB以下は1チャンク一括、64MB超は floor(file_size / chunk_size) で最終チャンクに端数を合算する
     if file_size <= 64 * 1024 * 1024:
         chunk_size = file_size
         total_chunks = 1
@@ -382,7 +427,6 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
         chunk_size = 32 * 1024 * 1024
         total_chunks = max(1, file_size // chunk_size)
 
-    # モード判定: 審査通過済みで PUBLIC_TO_EVERYONE が解放されていれば完全自動公開、未審査期間は自動で inbox へフォールバック
     effective_mode = post_mode
     chosen_privacy = desired_privacy
     fallback_note = ""
@@ -390,17 +434,12 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
     if post_mode in ("auto_direct", "direct"):
         if desired_privacy in privacy_options:
             effective_mode = "direct"
-            chosen_privacy = desired_privacy
         elif "PUBLIC_TO_EVERYONE" in privacy_options:
             effective_mode = "direct"
             chosen_privacy = "PUBLIC_TO_EVERYONE"
-        elif post_mode == "direct" and privacy_options:
-            effective_mode = "direct"
-            chosen_privacy = privacy_options[0]
-            fallback_note = f"アプリ未審査のため {chosen_privacy} で投稿されました"
         else:
             effective_mode = "inbox"
-            fallback_note = "TikTokアプリ審査待ち期間中のためスマホ通知（下書きInbox）へ自動転送しました（審査通過後は自動で一般公開へ切り替わります）"
+            fallback_note = "Direct Post未承認のためTikTokアプリ通知（下書きInbox）へ安全転送しました"
 
     if effective_mode == "direct":
         is_aigc = os.environ.get("TIKTOK_IS_AIGC", "true").strip().lower() == "true"
@@ -432,21 +471,10 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
             }
         }
 
-    print(
-        f"[Publish/TikTok] Initializing TikTok API v2 (mode={effective_mode}, privacy={chosen_privacy if effective_mode == 'direct' else 'inbox'})...",
-        flush=True,
-    )
     init_res = requests.post(init_url, headers=auth_headers, json=init_payload, timeout=30)
-    if effective_mode == "direct" and (
-        init_res.status_code != 200 or "upload_url" not in init_res.json().get("data", {})
-    ):
-        # 審査未完了や非公開制限等で Direct Post が拒否された場合、即座に Inbox（アプリ通知下書き）へフォールバック
-        print(
-            f"  [TikTok Fallback] Direct Post が拒否されたため ({init_res.status_code})、スマホ通知 (Inbox) 送信へ自動切替します...",
-            flush=True,
-        )
+    if effective_mode == "direct" and (init_res.status_code != 200 or "upload_url" not in init_res.json().get("data", {})):
         effective_mode = "inbox"
-        fallback_note = "Direct Post 権限審査中または制限のため TikTokアプリ通知（下書きInbox）へ自動転送しました"
+        fallback_note = "Direct Post制限のためスマホ通知(Inbox)へ自動切替しました"
         init_res = requests.post(
             "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
             headers=auth_headers,
@@ -462,11 +490,7 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
         )
 
     init_res.raise_for_status()
-    init_body = init_res.json()
-    init_json = init_body.get("data", {})
-    if "upload_url" not in init_json:
-        raise RuntimeError(f"TikTok upload_url 取得失敗: {init_body}")
-
+    init_json = init_res.json().get("data", {})
     upload_url = init_json["upload_url"]
     publish_id = init_json.get("publish_id", "")
 
@@ -490,7 +514,6 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
             )
             up_res.raise_for_status()
 
-    # 非同期公開ステータスの確認ポーリング
     final_api_status = "PROCESSING_UPLOAD"
     if publish_id:
         for wait_s in (3, 5, 7):
@@ -506,10 +529,6 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
                 if final_api_status in ("PUBLISH_COMPLETE", "SEND_TO_USER_INBOX", "FAILED"):
                     break
 
-    if final_api_status == "FAILED":
-        raise RuntimeError(f"TikTok サーバー側で公開処理が失敗しました (publish_id={publish_id})")
-
-    print(f"  [TikTok Done] publish_id={publish_id} | mode={effective_mode} | status={final_api_status}", flush=True)
     result = {
         "status": "uploaded",
         "provider": "tiktok_official_v2",
@@ -523,12 +542,10 @@ def upload_to_tiktok_official(mp4_path: Path, caption: str) -> dict:
     return result
 
 
-def upload_to_tiktok_bridge(mp4_path: Path, raw_title: str, caption: str) -> dict:
-    """Upload-Post API ブリッジ経由で TikTok へ審査待ちなしの完全自動公開を行う"""
-    api_key = os.environ["UPLOAD_POST_API_KEY"].strip()
-    user_id = os.environ["UPLOAD_POST_USER"].strip()
-
-    print(f"[Publish/TikTok-Bridge] Uploading {mp4_path.name} via Upload-Post API (user={user_id})...", flush=True)
+def upload_to_tiktok_bridge(mp4_path: Path, raw_title: str, caption: str, ch: ChannelConfig) -> dict:
+    """Upload-Post API ブリッジ経由でチャンネル固有ユーザーへ自動公開を行う"""
+    api_key = ch.get_shared_env("UPLOAD_POST_API_KEY")
+    user_id = ch.get_isolated_env("UPLOAD_POST_USER")
     with open(mp4_path, "rb") as vf:
         res = requests.post(
             "https://api.upload-post.com/api/upload",
@@ -543,149 +560,118 @@ def upload_to_tiktok_bridge(mp4_path: Path, raw_title: str, caption: str) -> dic
             timeout=180,
         )
     res.raise_for_status()
-    payload = res.json()
-    print("  [TikTok-Bridge Done] 公開完了！", flush=True)
     return {
         "status": "uploaded",
         "provider": "upload_post_bridge",
         "mode": "direct",
         "privacy_level": "PUBLIC_TO_EVERYONE",
-        "response": payload,
+        "response": res.json(),
     }
 
 
-def execute_tiktok_auto_upload(mp4_path: Path, raw_title: str, caption: str) -> dict:
-    """設定されている認証方式（ブリッジ優先 or 公式API v2）で TikTok 自動投稿を実行する"""
-    if has_upload_post_credentials():
-        return upload_to_tiktok_bridge(mp4_path, raw_title, caption)
-    if has_tiktok_official_credentials():
-        return upload_to_tiktok_official(mp4_path, caption)
-    return {"status": "manual_via_muse_drive"}
+def execute_tiktok_auto_upload(mp4_path: Path, raw_title: str, caption: str, ch: ChannelConfig) -> dict:
+    if has_upload_post_credentials(ch):
+        return upload_to_tiktok_bridge(mp4_path, raw_title, caption, ch)
+    if has_tiktok_official_credentials(ch):
+        return upload_to_tiktok_official(mp4_path, caption, ch)
+    return {"status": "disabled_youtube_only"}
 
 
-def should_defer_tiktok_to_us_prime() -> bool:
-    """生成時刻が米国ゴールデンタイムより大幅に早い場合、TikTok直接公開を米国ピーク時刻まで待機すべきか判定する"""
+def should_defer_tiktok_to_us_prime(ch: ChannelConfig) -> bool:
     defer_flag = os.environ.get("TIKTOK_DEFER_TO_US_PRIME", "true").strip().lower() == "true"
-    if not defer_flag or not has_any_tiktok_auto_credentials():
+    if not defer_flag or not has_any_tiktok_auto_credentials(ch):
         return False
-    # inbox（下書き通知）専用指定のときは即座にスマホへ届けて問題ないため待機不要
-    if not has_upload_post_credentials() and os.environ.get("TIKTOK_POST_MODE", "auto_direct").strip().lower() == "inbox":
+    if not has_upload_post_credentials(ch) and os.environ.get("TIKTOK_POST_MODE", "auto_direct").strip().lower() == "inbox":
         return False
     return True
 
 
-def flush_scheduled_tiktok(force_now: bool = False) -> int:
-    """予約キューに待機中の TikTok 動画が米国ゴールデンタイムに達していれば自動公開を実行する"""
-    if not PENDING_TIKTOK_PATH.exists():
-        print("[TikTok Queue] 待機中の TikTok 予約ジョブはありません。", flush=True)
+def flush_scheduled_tiktok(ch: ChannelConfig, force_now: bool = False) -> int:
+    pending_path = ch.output_dir / "pending_tiktok_publish.json"
+    if not pending_path.exists():
+        print(f"[TikTok Queue/{ch.channel_id}] 待機中の予約ジョブはありません。", flush=True)
         return 0
 
-    job = json.loads(PENDING_TIKTOK_PATH.read_text(encoding="utf-8"))
+    job = json.loads(pending_path.read_text(encoding="utf-8"))
     st = job.get("status")
     if st == "failed_auth" and not force_now:
-        # トークン再認証 (.enc 更新) が行われていれば自動的に再試行対象へ復帰させる
-        ck = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
-        cs = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
-        _, enc_updated = load_encrypted_tiktok_token(ck, cs)
+        ck = ch.get_shared_env("TIKTOK_CLIENT_KEY")
+        cs = ch.get_shared_env("TIKTOK_CLIENT_SECRET")
+        _, enc_updated = load_encrypted_tiktok_token(ck, cs, channel=ch)
         if enc_updated and enc_updated > job.get("failed_at_utc", "9"):
-            print("[TikTok Queue] 新しい暗号化トークンを検知したため、保留ジョブを自動再開します！", flush=True)
             st = "queued"
         else:
-            print("[TikTok Queue] トークン再認証待ち (`failed_auth`) のため重複エラー送信を抑止してスキップします。", flush=True)
+            print(f"[TikTok Queue/{ch.channel_id}] 再認証待ち (`failed_auth`) のためスキップします。", flush=True)
             return 0
 
     if st not in ("queued", "failed_auth"):
-        print(f"[TikTok Queue] ジョブ状態が `{st}` のためスキップします。", flush=True)
         return 0
 
-    sched_utc_str = job["publish_at_utc"]
-    sched_dt = datetime.strptime(sched_utc_str, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    sched_dt = datetime.strptime(job["publish_at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     now_utc = datetime.now(timezone.utc)
-
-    # cron の起動揺らぎを考慮し、予定時刻の15分前より早ければまだ待機を継続（夏時間/冬時間の別スロット対策）
     if not force_now and now_utc < (sched_dt - timedelta(minutes=15)):
         rem_min = int((sched_dt - now_utc).total_seconds() // 60)
-        print(
-            f"[TikTok Queue] 米国公開予定時刻 ({job.get('publish_at_display', sched_utc_str)}) まで残り約 {rem_min} 分のため待機を継続します。",
-            flush=True,
-        )
+        print(f"[TikTok Queue/{ch.channel_id}] 公開予定まで残り約 {rem_min} 分のため待機継続。", flush=True)
         return 0
 
     mp4_path = Path(job["mp4_path"])
     if not mp4_path.exists():
-        mp4_path = OUTPUT_DIR / "final_tiktok.mp4"
+        mp4_path = ch.output_dir / "final_tiktok.mp4"
     if not mp4_path.exists():
-        print("[TikTok Queue Error] final_tiktok.mp4 が見つかりません。", flush=True)
         return 1
 
     try:
-        res = execute_tiktok_auto_upload(mp4_path, job["title"], job["tiktok_caption"])
+        res = execute_tiktok_auto_upload(mp4_path, job["title"], job["tiktok_caption"], ch)
         job["status"] = "published"
         job["published_at_utc"] = now_utc.isoformat()
         job["result"] = res
-        PENDING_TIKTOK_PATH.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
-
+        pending_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
         send_management_report(
             event="tiktok_us_prime_published",
-            title=f"TikTok 米国ゴールデンタイム自動投稿完了: {job['title']}",
-            message=(
-                f"Episode `{job['episode_id']}` の TikTok 1分超え動画を米国ピーク時間 "
-                f"({job.get('publish_at_display')}) に自動送信しました（mode={res.get('mode')}, privacy={res.get('privacy_level')}）。"
-            ),
+            title=f"TikTok 自動投稿完了: {job['title']}",
+            message=f"Episode `{job['episode_id']}` を米国ピーク時間に自動送信しました。",
             data={"episode_id": job["episode_id"], "tiktok": res},
+            channel=ch,
         )
         return 0
     except TikTokAuthExpiredError as e:
-        # 恒久的なトークン失効時はステータスを failed_auth に更新し、毎時の無限エラーメール連投を防止する
         job["status"] = "failed_auth"
         job["failed_at_utc"] = now_utc.isoformat()
         job["last_error"] = str(e)
-        PENDING_TIKTOK_PATH.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"[TikTok Auth Expired] {e}", flush=True)
+        pending_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
         send_management_report(
             event="tiktok_reauth_required",
             title=f"TikTok トークン再認証が必要です: {job['title']}",
-            message=(
-                f"TikTok のリフレッシュトークンが失効（または Sandbox/Production キー不一致）のため自動投稿を一時保留しました。\n"
-                f"手元のPCで `python tiktok_audit_portal.py` を1回実行してログイン承認し、生成される `tiktok_token_state.enc` を "
-                f"`git push` すると次回から自動復旧・半永久的に自動更新されます。\n詳細: {e}"
-            ),
+            message=str(e),
             data={"episode_id": job["episode_id"], "error": str(e)},
+            channel=ch,
         )
         return 0
     except Exception as e:
-        print(f"[TikTok Queue Error] 自動投稿失敗: {e}", flush=True)
         send_management_report(
             event="tiktok_publish_warning",
             title=f"TikTok 自動投稿エラー: {job['title']}",
-            message=f"TikTok API 送信中にエラーが発生しました（前日夕方の Muse カード内の Google Drive リンクから手動投稿も可能です）: {e}",
+            message=str(e),
             data={"episode_id": job["episode_id"], "error": str(e)},
+            channel=ch,
         )
         return 1
 
 
-def cancel_scheduled_tiktok() -> None:
-    """待機中の TikTok 予約公開ジョブをキャンセルする（Muse確認後の緊急停止用）"""
-    if PENDING_TIKTOK_PATH.exists():
-        job = json.loads(PENDING_TIKTOK_PATH.read_text(encoding="utf-8"))
+def cancel_scheduled_tiktok(ch: ChannelConfig) -> None:
+    pending_path = ch.output_dir / "pending_tiktok_publish.json"
+    if pending_path.exists():
+        job = json.loads(pending_path.read_text(encoding="utf-8"))
         job["status"] = "cancelled"
-        PENDING_TIKTOK_PATH.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"[TikTok Queue] Episode `{job.get('episode_id')}` の TikTok 予約公開をキャンセルしました。", flush=True)
-        send_management_report(
-            event="tiktok_schedule_cancelled",
-            title=f"TikTok 予約公開をキャンセルしました: {job.get('title', '')}",
-            message="ユーザー指定により待機中の TikTok 自動公開を停止しました。",
-            data=job,
-        )
-    else:
-        print("[TikTok Queue] キャンセル対象の待機ジョブはありません。", flush=True)
+        pending_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"[TikTok Queue/{ch.channel_id}] 予約をキャンセルしました。", flush=True)
 
 
-def load_existing_receipt(episode_id: str) -> dict:
-    """同一エピソードのアップロード済みレシートを読み込む（二重投稿防止）"""
-    if RECEIPT_PATH.exists():
+def load_existing_receipt(ch: ChannelConfig, episode_id: str) -> dict:
+    receipt_path = ch.output_dir / "publish_receipt.json"
+    if receipt_path.exists():
         try:
-            rec = json.loads(RECEIPT_PATH.read_text(encoding="utf-8"))
+            rec = json.loads(receipt_path.read_text(encoding="utf-8"))
             if rec.get("episode_id") == episode_id:
                 return rec
         except Exception:
@@ -693,77 +679,59 @@ def load_existing_receipt(episode_id: str) -> dict:
     return {}
 
 
-def count_remaining_topics(exclude_episode_id: str | None = None) -> int:
-    """今話完了時点での topics.json の未使用トピック残数を集計する"""
-    tp = ROOT / "topics.json"
-    if not tp.exists():
+def count_remaining_topics(ch: ChannelConfig, exclude_episode_id: str | None = None) -> int:
+    if not ch.topics_path.exists():
         return 0
-    topics = json.loads(tp.read_text(encoding="utf-8"))
+    topics = json.loads(ch.topics_path.read_text(encoding="utf-8"))
     return sum(1 for t in topics if not t.get("used") and t.get("id") != exclude_episode_id)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="米国ゴールデンタイム基準・YouTube Shorts & TikTok 完全自動配信")
-    parser.add_argument("--dry-run", action="store_true", help="APIアップロードを行わず米国予約時刻とMuseカードを検証する")
+    parser = argparse.ArgumentParser(description="マルチチャンネル対応・米国ゴールデンタイムYouTube自動投稿＆自動コメント")
+    parser.add_argument("--channel", type=str, default=None, choices=list_channel_ids(), help="対象チャンネルID")
+    parser.add_argument("--dry-run", action="store_true", help="APIアップロードを行わず予約時刻とMuseカードを検証する")
     parser.add_argument("--force", action="store_true", help="既存レシートがあっても強制的に再アップロードする")
-    parser.add_argument(
-        "--flush-scheduled-tiktok",
-        action="store_true",
-        help="予約キューに待機中の TikTok 動画が米国ゴールデンタイムに達していれば自動公開する",
-    )
-    parser.add_argument(
-        "--force-tiktok-now",
-        action="store_true",
-        help="--flush-scheduled-tiktok 時に予定時刻を待たず今すぐ TikTok へ自動投稿する",
-    )
-    parser.add_argument(
-        "--cancel-scheduled-tiktok",
-        action="store_true",
-        help="待機中の TikTok 自動公開予約をキャンセルする",
-    )
-    parser.add_argument(
-        "--privacy",
-        choices=["scheduled", "unlisted", "public", "private"],
-        default=None,
-        help="YouTube公開モードを上書き指定する",
-    )
+    parser.add_argument("--flush-scheduled-tiktok", action="store_true", help="待機中TikTok動画を米国ピーク時刻に公開する")
+    parser.add_argument("--force-tiktok-now", action="store_true", help="予定時刻を待たず今すぐTikTokへ投稿する")
+    parser.add_argument("--cancel-scheduled-tiktok", action="store_true", help="待機中のTikTok予約をキャンセルする")
+    parser.add_argument("--privacy", choices=["scheduled", "unlisted", "public", "private"], default=None)
     args = parser.parse_args()
 
+    ch = get_channel(args.channel)
     if args.cancel_scheduled_tiktok:
-        cancel_scheduled_tiktok()
+        cancel_scheduled_tiktok(ch)
         return
-
     if args.flush_scheduled_tiktok:
-        raise SystemExit(flush_scheduled_tiktok(force_now=args.force_tiktok_now))
+        raise SystemExit(flush_scheduled_tiktok(ch, force_now=args.force_tiktok_now))
 
-    if not SCRIPT_PATH.exists():
-        raise FileNotFoundError("output/script.json が見つかりません。先に台本・動画生成を実行してください。")
+    script_path = ch.output_dir / "script.json"
+    if not script_path.exists():
+        raise FileNotFoundError(f"{script_path} が見つかりません。先に台本・動画生成を実行してください。")
 
-    script = json.loads(SCRIPT_PATH.read_text(encoding="utf-8"))
+    script = json.loads(script_path.read_text(encoding="utf-8"))
     episode_id = script["episode_id"]
-    meta = build_social_metadata(script)
+    meta = build_social_metadata(script, ch)
     privacy_mode = args.privacy or os.environ.get("YOUTUBE_PRIVACY_MODE", "scheduled").strip() or "scheduled"
-    us_schedule = compute_us_prime_publish_time()
+    us_schedule = compute_us_prime_publish_time(ch, episode_id=episode_id)
 
-    yt_mp4 = OUTPUT_DIR / "final_youtube.mp4"
+    yt_mp4 = ch.output_dir / "final_youtube.mp4"
     if not yt_mp4.exists():
-        yt_mp4 = OUTPUT_DIR / "final.mp4"
-    tt_mp4 = OUTPUT_DIR / "final_tiktok.mp4"
-    if not tt_mp4.exists():
-        tt_mp4 = OUTPUT_DIR / "final.mp4"
+        yt_mp4 = ch.output_dir / "final.mp4"
+    tt_mp4 = ch.output_dir / "final_tiktok.mp4"
 
-    yt_sec = None
-    if TIMELINE_YT_PATH.exists():
-        yt_sec = round(json.loads(TIMELINE_YT_PATH.read_text(encoding="utf-8"))["total_duration_ms"] / 1000.0, 2)
-    tt_tl_p = TIMELINE_TT_PATH if TIMELINE_TT_PATH.exists() else TIMELINE_SINGLE_PATH
-    tt_sec = round(json.loads(tt_tl_p.read_text(encoding="utf-8"))["total_duration_ms"] / 1000.0, 2) if tt_tl_p.exists() else None
+    tl_yt_path = ch.output_dir / "timeline_youtube.json"
+    tl_tt_path = ch.output_dir / "timeline_tiktok.json"
+    yt_sec = round(json.loads(tl_yt_path.read_text(encoding="utf-8"))["total_duration_ms"] / 1000.0, 2) if tl_yt_path.exists() else None
+    tt_sec = round(json.loads(tl_tt_path.read_text(encoding="utf-8"))["total_duration_ms"] / 1000.0, 2) if tl_tt_path.exists() else None
 
-    receipt = {} if args.force else load_existing_receipt(episode_id)
+    receipt = {} if args.force else load_existing_receipt(ch, episode_id)
+    receipt["channel_id"] = ch.channel_id
+    receipt["series_badge"] = meta["series_badge"]
     receipt["episode_id"] = episode_id
     receipt["title"] = meta["raw_title"]
     receipt["us_prime_schedule"] = us_schedule
 
-    save_state("publish", "running", {"episode_id": episode_id, "privacy_mode": privacy_mode, "us_schedule": us_schedule})
+    save_state("publish", "running", {"episode_id": episode_id, "privacy_mode": privacy_mode, "us_schedule": us_schedule}, channel=ch)
 
     if args.dry_run:
         sched_preview = us_schedule if privacy_mode == "scheduled" else {}
@@ -774,44 +742,45 @@ def main():
             "studio_url": "https://studio.youtube.com/video/DRY_RUN_ID/edit",
             **sched_preview,
         }
-        receipt["gdrive_tiktok"] = {
+        receipt["youtube_comment"] = {
             "status": "dry_run",
-            "view_url": "https://drive.google.com/file/d/DRY_RUN_DRIVE_ID/view",
+            "text": meta["engagement_comment"],
         }
-        receipt["tiktok"] = {
-            "status": "queued_us_prime_dry_run",
-            "mode": os.environ.get("TIKTOK_POST_MODE", "auto_direct"),
-            "publish_at_display": us_schedule["publish_at_display"],
-        }
+        receipt["tiktok"] = {"status": "disabled_youtube_only"}
     else:
-        # 1. Google (YouTube Shorts 米国ゴールデンタイム予約 + Google Drive バックアップ)
-        if has_google_credentials():
-            creds = build_google_credentials()
+        if has_google_credentials(ch):
+            creds = build_google_credentials(ch)
             if receipt.get("youtube", {}).get("status") == "uploaded":
-                print(f"[Publish/YouTube] 既にアップロード済みのためスキップします: {receipt['youtube'].get('watch_url')}", flush=True)
+                print(f"[Publish/YouTube/{ch.display_name}] 既にアップロード済みのためスキップします。", flush=True)
             elif yt_mp4.exists():
-                receipt["youtube"] = upload_to_youtube(creds, yt_mp4, meta, privacy_mode, us_schedule=us_schedule)
+                receipt["youtube"] = upload_to_youtube(creds, yt_mp4, meta, privacy_mode, ch, us_schedule=us_schedule)
             else:
                 receipt["youtube"] = {"status": "skipped", "reason": "MP4 file missing"}
 
-            if receipt.get("gdrive_tiktok", {}).get("status") == "uploaded":
-                print(f"[Publish/Drive] 既にアップロード済みのためスキップします: {receipt['gdrive_tiktok'].get('view_url')}", flush=True)
-            elif tt_mp4.exists():
-                receipt["gdrive_tiktok"] = upload_to_gdrive(creds, tt_mp4, f"{episode_id}_tiktok_1min.mp4")
+            # 動画アップロード成功時、投稿主の議論コメントを YouTube Data API で自動書き込み
+            vid_id = (receipt.get("youtube") or {}).get("video_id")
+            if vid_id and receipt.get("youtube_comment", {}).get("status") != "posted":
+                receipt["youtube_comment"] = post_youtube_engagement_comment(creds, vid_id, meta["engagement_comment"], ch)
+
+            if tt_mp4.exists() and receipt.get("gdrive_tiktok", {}).get("status") != "uploaded":
+                receipt["gdrive_tiktok"] = upload_to_gdrive(creds, tt_mp4, f"{ch.channel_id}_{episode_id}_tiktok.mp4", ch)
         else:
+            token_key = ch.env_key("GOOGLE_REFRESH_TOKEN")
             print(
-                "[Publish] GOOGLE_CLIENT_ID / SECRET / REFRESH_TOKEN が未設定のため YouTube・Drive 自動アップロードをスキップしました。",
+                f"[Publish/{ch.display_name}] `{token_key}` が未設定のため YouTube アップロードをスキップしました。"
+                f"(`python auth_setup.py --channel {ch.channel_id}` で設定可能)",
                 flush=True,
             )
-            receipt.setdefault("youtube", {"status": "unconfigured"})
-            receipt.setdefault("gdrive_tiktok", {"status": "unconfigured"})
+            receipt.setdefault("youtube", {"status": "unconfigured", "missing_env": token_key})
+            receipt.setdefault("youtube_comment", {"status": "unconfigured", "text": meta["engagement_comment"]})
 
-        # 2. TikTok 完全自動投稿（米国ゴールデンタイム予約キュー または 即時送信）
-        if has_any_tiktok_auto_credentials() and tt_mp4.exists():
+        # TikTok は明示有効化 (ENABLE_TIKTOK_PUBLISH=true) かつ認証済み時のみ動作
+        if has_any_tiktok_auto_credentials(ch) and tt_mp4.exists():
             if receipt.get("tiktok", {}).get("status") in ("uploaded", "queued_us_prime"):
-                print(f"[Publish/TikTok] 既に処理済み ({receipt['tiktok']['status']}) のためスキップします。", flush=True)
-            elif privacy_mode == "scheduled" and should_defer_tiktok_to_us_prime():
+                pass
+            elif privacy_mode == "scheduled" and should_defer_tiktok_to_us_prime(ch):
                 pending_job = {
+                    "channel_id": ch.channel_id,
                     "status": "queued",
                     "episode_id": episode_id,
                     "title": meta["raw_title"],
@@ -819,75 +788,59 @@ def main():
                     "tiktok_caption": meta["tiktok_caption"],
                     **us_schedule,
                 }
-                PENDING_TIKTOK_PATH.write_text(json.dumps(pending_job, indent=2, ensure_ascii=False), encoding="utf-8")
-                print(
-                    f"[Publish/TikTok] 米国ゴールデンタイム ({us_schedule['publish_at_display']}) の自動公開キューへ登録しました！",
-                    flush=True,
+                (ch.output_dir / "pending_tiktok_publish.json").write_text(
+                    json.dumps(pending_job, indent=2, ensure_ascii=False), encoding="utf-8"
                 )
-                receipt["tiktok"] = {
-                    "status": "queued_us_prime",
-                    "mode": os.environ.get("TIKTOK_POST_MODE", "auto_direct"),
-                    **us_schedule,
-                }
+                receipt["tiktok"] = {"status": "queued_us_prime", **us_schedule}
             else:
                 try:
-                    receipt["tiktok"] = execute_tiktok_auto_upload(tt_mp4, meta["raw_title"], meta["tiktok_caption"])
+                    receipt["tiktok"] = execute_tiktok_auto_upload(tt_mp4, meta["raw_title"], meta["tiktok_caption"], ch)
                 except Exception as e:
-                    print(f"  [TikTok Warning] API送信失敗（Google Drive経由のスマホ投稿は利用可能）: {e}", flush=True)
                     receipt["tiktok"] = {"status": "failed", "reason": str(e)}
         else:
-            receipt.setdefault("tiktok", {"status": "manual_via_muse_drive"})
+            receipt.setdefault("tiktok", {"status": "disabled_youtube_only"})
 
-    yt_url = receipt.get("youtube", {}).get("watch_url")
+    yt_url = (receipt.get("youtube") or {}).get("watch_url")
     x_intent_url = build_x_intent_url(meta["x_caption_base"], yt_url if yt_url and "DRY_RUN" not in yt_url else None)
-    remaining_topics = count_remaining_topics(exclude_episode_id=episode_id)
+    remaining_topics = count_remaining_topics(ch, exclude_episode_id=episode_id)
 
     receipt["social_pack"] = {
         "hook_line": meta["hook_line"],
         "youtube_title": meta["youtube_title"],
+        "engagement_comment": meta["engagement_comment"],
         "tiktok_caption": meta["tiktok_caption"],
         "x_intent_url": x_intent_url,
     }
-    receipt["durations"] = {
-        "youtube_sec": yt_sec,
-        "tiktok_sec": tt_sec,
-    }
+    receipt["durations"] = {"youtube_sec": yt_sec, "tiktok_sec": tt_sec}
     receipt["remaining_topics"] = remaining_topics
 
     if not args.dry_run:
-        RECEIPT_PATH.write_text(json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
-        save_state("publish", "completed", receipt)
-
-    attach_files: list[str] = []
-    if (
-        not args.dry_run
-        and os.environ.get("MUSE_ATTACH_MP4", "false").strip().lower() == "true"
-        and tt_mp4.exists()
-        and tt_mp4.stat().st_size <= 20 * 1024 * 1024
-    ):
-        attach_files.append(str(tt_mp4))
+        (ch.output_dir / "publish_receipt.json").write_text(
+            json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        save_state("publish", "completed", receipt, channel=ch)
 
     yt_info = receipt.get("youtube", {})
     yt_status = yt_info.get("status", "unconfigured")
     if yt_status in ("uploaded", "dry_run"):
-        if yt_info.get("privacy_mode") == "scheduled":
-            yt_headline = f"米国ピーク予約済 ({yt_info.get('publish_at_display', yt_info.get('publish_at_jst', ''))})"
-        else:
-            yt_headline = f"アップロード済 ({yt_info.get('privacy_mode')})"
+        yt_headline = (
+            f"米国ピーク予約済 ({yt_info.get('publish_at_display', '')})"
+            if yt_info.get("privacy_mode") == "scheduled"
+            else f"アップロード済 ({yt_info.get('privacy_mode')})"
+        )
     else:
         yt_headline = f"ローカル生成完了 (YouTube未連携: {yt_status})"
 
-    event_name = "episode_ready_dryrun" if args.dry_run else "episode_published"
     if args.dry_run:
-        print("\n=== [Dry-Run Preview] US Prime-Time Muse Command Card Payload ===", flush=True)
+        print(f"\n=== [Dry-Run Preview: {ch.display_name}] ===", flush=True)
         print(json.dumps(receipt, indent=2, ensure_ascii=False), flush=True)
     else:
         send_management_report(
-            event=event_name,
-            title=f"米国ピーク自動配信セット完了: {meta['raw_title']}",
-            message=f"Episode `{episode_id}` のデュアル動画生成＆自動配信予約が完了しました（YouTube: {yt_headline}）。",
+            event="episode_published",
+            title=f"自動配信セット完了: {meta['raw_title']}",
+            message=f"[{ch.display_name}] {meta['series_badge']} (`{episode_id}`) の生成＆配信処理が完了しました（YouTube: {yt_headline}）。",
             data=receipt,
-            attachments=attach_files,
+            channel=ch,
         )
 
 

@@ -1,16 +1,18 @@
 <#
 .SYNOPSIS
-Windows タスクスケジューラへ毎日の自動生成・自動投稿ジョブを登録（または解除）するスクリプト。
-GitHub Actions の代わりに手元の Windows PC で毎日定時実行したい場合に使用します。
+Windows タスクスケジューラへ3チャンネル対応の毎日自動生成・自動投稿ジョブを登録（または解除）するスクリプト。
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File .\scripts\register_windows_task.ps1 -RunTime "17:15"
+powershell -ExecutionPolicy Bypass -File .\scripts\register_windows_task.ps1 -RunTime "17:15" -Channel "all"
+powershell -ExecutionPolicy Bypass -File .\scripts\register_windows_task.ps1 -RunTime "17:15" -Channel "money_loopholes"
 powershell -ExecutionPolicy Bypass -File .\scripts\register_windows_task.ps1 -Unregister
 #>
 
 param(
-    [string]$TaskName = "GeoMystery_Daily_AutoPublish",
+    [string]$TaskName = "AtlasCast_3Ch_Daily_AutoPublish",
     [string]$RunTime = "17:15",
+    [ValidateSet("all", "geo_mystery", "money_loopholes", "extreme_science")]
+    [string]$Channel = "all",
     [switch]$Unregister
 )
 
@@ -37,17 +39,18 @@ if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir | Out-Null
 }
 
-$CmdArgs = "/c `"`"$PythonExe`" `"$RunnerScript`" --advance --wait-and-resume >> `"$LogDir\daily_scheduler.log`" 2>&1`""
+$CmdArgs = "/c `"`"$PythonExe`" `"$RunnerScript`" --channel $Channel --target youtube --advance --wait-and-resume >> `"$LogDir\daily_scheduler.log`" 2>&1`""
 $Action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $CmdArgs -WorkingDirectory $ProjectRoot
 $Trigger = New-ScheduledTaskTrigger -Daily -At $RunTime
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 12)
 
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "Geo/History Mystery Dual-Cut Auto-Publishing Pipeline (Muse Command Center)" -Force | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "3-Channel YouTube Shorts Auto-Publishing Pipeline (GeoMystery + Vault & Loophole + Edge of Failure)" -Force | Out-Null
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "[登録完了] Windows タスクスケジューラへ登録しました！" -ForegroundColor Green
 Write-Host "タスク名 : $TaskName"
-Write-Host "実行時刻 : 毎日 $RunTime (スリープ復帰後の追っかけ実行 StartWhenAvailable 有効)"
+Write-Host "対象Ch   : $Channel"
+Write-Host "実行時刻 : 毎日 $RunTime (StartWhenAvailable 有効)"
 Write-Host "ログ出力 : $LogDir\daily_scheduler.log"
 Write-Host "解除方法 : powershell -ExecutionPolicy Bypass -File .\scripts\register_windows_task.ps1 -Unregister"
 Write-Host "============================================================" -ForegroundColor Cyan

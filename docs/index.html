@@ -3,34 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoMystery Studio — Short-Form Documentary Publishing Suite</title>
+  <title>AtlasCast Studio — Multi-Channel Documentary Video Production &amp; Publishing Suite</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1020; color: #e8ecf8; margin: 0; padding: 48px 20px; line-height: 1.65; }
-    .wrap { max-width: 780px; margin: 0 auto; background: #141c33; border: 1px solid #27345b; border-radius: 16px; padding: 36px; }
-    h1 { margin-top: 0; font-size: 28px; color: #ffffff; }
-    .badge { display: inline-block; background: #1f3b73; color: #8ec5ff; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
-    a { color: #6eb5ff; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .links { margin-top: 28px; padding-top: 20px; border-top: 1px solid #27345b; display: flex; gap: 24px; flex-wrap: wrap; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #070c18; color: #e8eefc; margin: 0; line-height: 1.65; }
+    header { position: sticky; top: 0; background: rgba(7, 12, 24, 0.94); border-bottom: 1px solid #1e2b4d; backdrop-filter: blur(10px); z-index: 20; }
+    .nav { max-width: 1080px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #fff; font-weight: 800; font-size: 19px; }
+    .brand-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #22d3ee, #3b82f6); display: flex; align-items: center; justify-content: center; color: #050a14; font-weight: 900; }
+    nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+    nav a { color: #b8c7eb; text-decoration: none; font-weight: 600; font-size: 14px; }
+    nav a:hover, nav a.active { color: #38bdf8; }
+    .hero { max-width: 1080px; margin: 0 auto; padding: 72px 24px 48px; text-align: center; }
+    .pill { display: inline-block; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; padding: 6px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; margin-bottom: 18px; }
+    h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.15; margin: 0 0 20px; color: #fff; }
+    .lead { max-width: 720px; margin: 0 auto 32px; font-size: 18px; color: #9eb0d8; }
+    .cta-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 13px 26px; border-radius: 10px; font-weight: 700; text-decoration: none; font-size: 15px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { border: 1px solid #334678; color: #cfe0ff; }
+    .section { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; }
+    .card { background: #10182d; border: 1px solid #223057; border-radius: 16px; padding: 26px; }
+    .card h3 { margin: 0 0 10px; color: #fff; font-size: 19px; }
+    .card p { margin: 0; color: #9eb0d8; font-size: 15px; }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 24px; }
+    .step { background: #0c1324; border: 1px solid #1f2d52; border-radius: 14px; padding: 22px; }
+    .step-num { color: #38bdf8; font-weight: 900; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px; }
+    footer { border-top: 1px solid #1e2b4d; padding: 32px 24px; text-align: center; color: #7f91ba; font-size: 13px; }
+    footer a { color: #9db7f0; margin: 0 12px; text-decoration: none; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">Creator Documentary Production Tool</span>
-    <h1>GeoMystery Studio</h1>
-    <p>
-      GeoMystery Studio is a creator production and publishing workspace for crafting original educational
-      geography and history short-form documentaries featuring 3D cartography, archival photography, and multi-layer audio mastering.
-    </p>
-    <p>
-      Creators use GeoMystery Studio to preview rendered vertical documentaries, customize captions, configure
-      audience visibility and interaction preferences, and publish directly to their connected video channels via official platform APIs.
-    </p>
-    <div class="links">
+  <header>
+    <div class="nav">
+      <a class="brand" href="./index.html">
+        <span class="brand-icon">AC</span>
+        <span>AtlasCast Studio</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a class="active" href="./index.html">Overview</a>
+        <a href="./features.html">Features &amp; Workflow</a>
+        <a href="./terms.html">Terms of Service</a>
+        <a href="./privacy.html">Privacy Policy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="pill">Short-Form Documentary Production &amp; Publishing Suite</span>
+      <h1>Craft, Preview, and Publish Original Vertical Documentaries</h1>
+      <p class="lead">
+        AtlasCast Studio is a multi-channel creator workstation built for independent documentary producers covering geography,
+        business history, engineering, and science. Assemble motion graphics, verify archival media attributions, review captions,
+        and publish directly through official creator APIs.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./features.html">Explore Creator Workflow</a>
+        <a class="btn btn-secondary" href="./privacy.html">Security &amp; Data Practices</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="grid">
+        <div class="card">
+          <h3>Multi-Channel Creative Workspaces</h3>
+          <p>
+            Manage distinct documentary series — including cartography, corporate case studies, and engineering breakdowns —
+            each with dedicated visual themes, typography, motion charts, and audio mastering profiles.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Verified Archival Media &amp; Motion Design</h3>
+          <p>
+            Combine licensed archival photography, 3D orthographic maps, animated financial trajectories, and technical telemetry
+            diagrams in 1080&times;1920 vertical format without watermarks.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Creator-Controlled Direct Publishing</h3>
+          <p>
+            Connect authorized YouTube and TikTok creator accounts via OAuth 2.0. Preview every rendered video, configure privacy
+            visibility, interaction controls, and commercial disclosures explicitly before publishing.
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top: 56px;">
+        <h2 style="text-align:center; font-size:28px; color:#fff; margin-bottom:10px;">How Creators Publish with AtlasCast Studio</h2>
+        <p style="text-align:center; color:#9eb0d8; max-width:640px; margin:0 auto;">
+          Every video goes through explicit creator verification, compliance checks, and account-level settings sync prior to release.
+        </p>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">Step 01</div>
+            <strong>Story &amp; Fact Verification</strong>
+            <p style="color:#9eb0d8; font-size:14px; margin-top:8px;">Draft documentary scripts with structured citations and verify public-domain or CC-licensed imagery.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">Step 02</div>
+            <strong>Motion Graphics Rendering</strong>
+            <p style="color:#9eb0d8; font-size:14px; margin-top:8px;">Render clean 1080&times;1920 H.264 masters with synchronized kinetic captions and stereo sound design.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">Step 03</div>
+            <strong>Account &amp; UX Review</strong>
+            <p style="color:#9eb0d8; font-size:14px; margin-top:8px;">Authenticate via TikTok Login Kit or Google OAuth, preview the clip, select privacy, interactions, and disclosures.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">Step 04</div>
+            <strong>Official API Delivery</strong>
+            <p style="color:#9eb0d8; font-size:14px; margin-top:8px;">Deliver directly to the creator's selected channel or inbox with live processing status feedback.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>&copy; 2026 AtlasCast Studio. Independent Documentary Creator Software.</div>
+    <div style="margin-top:10px;">
+      <a href="./index.html">Overview</a>
+      <a href="./features.html">Features</a>
       <a href="./terms.html">Terms of Service</a>
       <a href="./privacy.html">Privacy Policy</a>
-      <a href="https://github.com/satsumanian/tom-history-pipeline">GitHub Repository</a>
     </div>
-  </div>
+  </footer>
 </body>
 </html>
