@@ -1,5 +1,5 @@
 {
-  "episode_count": 13,
+  "episode_count": 14,
   "completed_episodes": [
     {
       "ep": 1,
@@ -155,6 +155,19 @@
         "venom_evolution_birds",
         "lighthouse_keeper_tragedy",
         "naval_exclusion_zone"
+      ]
+    },
+    {
+      "ep": 14,
+      "id": "pheasant_island_swap",
+      "category": "border_anomaly",
+      "visual_theme": "vintage_parchment",
+      "bgm_mood": "quirky_investigative",
+      "used_angles": [
+        "condominium_shared_sovereignty",
+        "naval_commander_handover",
+        "river_erosion_history",
+        "treaty_of_pyrenees_legacy"
       ]
     }
   ]
