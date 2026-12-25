@@ -1,5 +1,5 @@
 {
-  "episode_count": 14,
+  "episode_count": 15,
   "completed_episodes": [
     {
       "ep": 1,
@@ -168,6 +168,19 @@
         "naval_commander_handover",
         "river_erosion_history",
         "treaty_of_pyrenees_legacy"
+      ]
+    },
+    {
+      "ep": 15,
+      "id": "cougar_creek_point_roberts",
+      "category": "isolated_settlement",
+      "visual_theme": "cold_alert",
+      "bgm_mood": "arctic_ambient",
+      "used_angles": [
+        "historical_mapping_error",
+        "exclave_border_isolation",
+        "video_kiosk_customs",
+        "secession_threat_history"
       ]
     }
   ]

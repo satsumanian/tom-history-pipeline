@@ -963,6 +963,95 @@
     "locked_payoff": "Benjamin Franklin and treaty negotiators used an inaccurate 18th-century map, accidentally cutting off this slice of Minnesota from the rest of the US.",
     "human_wildcard": "Isolated locals installed a remote touchscreen video kiosk at the border crossing just to report back to US customs agents.",
     "debate_seed": "Should the US government build a bridge across the lake to connect it directly?",
+    "used": true
+  },
+  {
+    "id": "campione_d_italia_enclave",
+    "category": "border_anomaly",
+    "region_label": "LAKE LUGANO, EUROPE",
+    "preferred_theme": "editorial_vox",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 45.9686,
+    "center_lon": 8.9714,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Italy",
+      "Switzerland"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Campione d'Italia"
+    ],
+    "media_queries": [
+      "Campione d Italy aerial view",
+      "Lake Lugano border checkpoint",
+      "Campione d Italy casino"
+    ],
+    "hook_paradox": "This Italian town uses Swiss francs and drives on Swiss car insurance.",
+    "comparison_anchor": "Smaller than Central Park in New York.",
+    "locked_payoff": "A medieval noble willed his estate to a Milanese abbey in 777 AD, leaving the village permanently tied to Italy despite being completely surrounded by Switzerland.",
+    "human_wildcard": "During World War II, American OSS intelligence agents used the isolated Italian enclave as a secret base right under Mussolini's nose.",
+    "debate_seed": "Should ancient micro-enclaves like this be forced to merge into their host country?",
+    "used": false
+  },
+  {
+    "id": "coober_pedy_underground",
+    "category": "isolated_settlement",
+    "region_label": "OUTBACK, AUSTRALIA",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": -29.0136,
+    "center_lon": 134.7544,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Australia"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Coober Pedy"
+    ],
+    "media_queries": [
+      "Coober Pedy underground home interior",
+      "Coober Pedy aerial outback landscape",
+      "Coober Pedy opal mine entrance"
+    ],
+    "hook_paradox": "Thousands of residents in this Australian desert town live completely underground.",
+    "comparison_anchor": "Equal in total surface area to over five hundred football stadiums.",
+    "locked_payoff": "Scorching summer temperatures exceeding 115 degrees Fahrenheit forced early opal miners to hollow out homes, churches, and hotels inside solid sandstone hills.",
+    "human_wildcard": "Locals renovating their underground homes frequently dig out new subterranean living rooms and accidentally hit massive veins of valuable opals.",
+    "debate_seed": "Would you live completely underground to escape extreme summer heat waves?",
+    "used": false
+  },
+  {
+    "id": "haskell_library_border",
+    "category": "border_anomaly",
+    "region_label": "VERMONT, USA / QUEBEC, CANADA",
+    "preferred_theme": "editorial_vox",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 45.0059,
+    "center_lon": -72.0978,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States",
+      "Canada"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Haskell Free Library and Opera House"
+    ],
+    "media_queries": [
+      "Haskell Free Library border line floor",
+      "Haskell Library facade USA Canada border",
+      "Derby Line Rock Island border building"
+    ],
+    "hook_paradox": "This historic building lets visitors enter in America and read in Canada.",
+    "comparison_anchor": "Visual scale comparable to a standard suburban department store.",
+    "locked_payoff": "Deliberately built on the 45th parallel in 1904, a black line painted across the floor marks the exact line where US jurisdiction ends and Canadian law begins.",
+    "human_wildcard": "Families separated by international travel restrictions frequently meet inside the library reading room without officially clearing border control checkpoints.",
+    "debate_seed": "Is sharing a public building across international lines a security hazard or a symbol of peace?",
     "used": false
   }
 ]
