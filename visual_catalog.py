@@ -423,6 +423,103 @@ VARIANT_SPECS: tuple[VariantSpec, ...] = (
     VariantSpec("map_radar_sweep", "map_3d_tilt", "digital_ui", keywords=("radar", "military", "zone", "airspace", "sea", "ocean", "search", "signal"), default_sfx="sonar_ping", preferred_transition="iris_circle_wipe"),
     VariantSpec("map_route_tracker", "map_3d_tilt", "geo", keywords=("flight", "route", "travel", "journey", "ship", "miles", "km", "from", "across"), default_sfx="map_whoosh", preferred_transition="whip_pan"),
     VariantSpec("map_border_spotlight", "map_3d_tilt", "geo", keywords=("border", "line", "claim", "dispute", "island", "enclave", "treaty", "split"), default_sfx="chalk_draw", preferred_transition="iris_circle_wipe"),
+    # === H. motion_explainer（V7 棒人間＆物理小道具モーション解説：12種 — 合計69バリアント） ===
+    VariantSpec(
+        "trade_or_reject",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("check", "mailed", "paid", "offer", "rejected", "refused", "refund", "deal", "buy", "bought", "investors"),
+        default_sfx="chalk_draw",
+        preferred_transition="paper_slide_tear",
+    ),
+    VariantSpec(
+        "loophole_escape",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("loophole", "fine print", "rule", "bypass", "trick", "hack", "exploit", "missing", "cents", "free"),
+        default_sfx="chalk_draw",
+        preferred_transition="iris_circle_wipe",
+    ),
+    VariantSpec(
+        "courtroom_gavel",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("judge", "court", "lawsuit", "sued", "verdict", "ruled", "federal", "legal", "trial", "case"),
+        default_sfx="gavel_slam",
+        preferred_transition="impact_cut",
+    ),
+    VariantSpec(
+        "structural_load_break",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("load", "double", "bolt", "bridge", "beam", "weight", "collapse", "snap", "stress", "crack", "walkway"),
+        default_sfx="error_buzz",
+        preferred_transition="impact_cut",
+    ),
+    VariantSpec(
+        "orbit_trajectory_miss",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("flying", "fly", "jet", "plane", "rocket", "orbit", "mars", "probe", "launch", "flight", "crash", "altitude", "commercial"),
+        default_sfx="map_whoosh",
+        preferred_transition="whip_pan",
+    ),
+    VariantSpec(
+        "pressure_crush",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("pressure", "deep", "ocean", "sea", "oxygen", "heat", "cold", "freeze", "drill", "submarine", "extreme", "surviv"),
+        default_sfx="alarm_pulse",
+        preferred_transition="iris_circle_wipe",
+    ),
+    VariantSpec(
+        "border_standoff",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("border", "claim", "flag", "territory", "island", "country", "countries", "divided", "split", "dispute", "nobody"),
+        default_sfx="chalk_draw",
+        preferred_transition="split_wipe",
+    ),
+    VariantSpec(
+        "domino_push",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("bug", "forgot", "mistake", "tiny", "oversight", "chain", "trigger", "blunder", "cascade", "disaster"),
+        default_sfx="flap_click",
+        preferred_transition="whip_pan",
+    ),
+    VariantSpec(
+        "scale_tip_push",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("cost", "priced", "worth", "million", "billion", "discount", "compare", "bigger", "massive", "giant", "$37"),
+        default_sfx="sub_boom",
+        preferred_transition="vertical_elevator",
+    ),
+    VariantSpec(
+        "crowd_vs_one",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("warned", "ignored", "whistleblower", "engineer", "executive", "company", "protected", "everyone", "laughed", "officials"),
+        default_sfx="alarm_pulse",
+        preferred_transition="whip_zoom",
+    ),
+    VariantSpec(
+        "eureka_plan",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("spotted", "realized", "idea", "genius", "plan", "discovered", "calculated", "math", "clever", "student", "leonard"),
+        default_sfx="sms_pop",
+        preferred_transition="film_burn_flash",
+    ),
+    VariantSpec(
+        "chase_or_race",
+        "motion_explainer",
+        "motion_sketch",
+        keywords=("race", "seconds", "countdown", "escape", "run", "deadline", "fast", "time", "hours", "days"),
+        default_sfx="flap_click",
+        preferred_transition="whip_pan",
+    ),
 )
 
 VARIANT_BY_ID: dict[str, VariantSpec] = {v.variant_id: v for v in VARIANT_SPECS}
@@ -437,6 +534,7 @@ for _mode in (
     "scale_compare",
     "globe_zoom",
     "map_3d_tilt",
+    "motion_explainer",
 ):
     VARIANTS_BY_MODE[_mode] = tuple(v.variant_id for v in VARIANT_SPECS if v.visual_mode == _mode)
 
@@ -494,6 +592,20 @@ CHANNEL_VARIANT_PRIORITY: dict[str, dict[str, tuple[str, ...]]] = {
             "map_3d_drone",
             "map_route_tracker",
             "map_radar_sweep",
+        ),
+        "motion_explainer": (
+            "border_standoff",
+            "orbit_trajectory_miss",
+            "scale_tip_push",
+            "loophole_escape",
+            "domino_push",
+            "crowd_vs_one",
+            "eureka_plan",
+            "chase_or_race",
+            "trade_or_reject",
+            "courtroom_gavel",
+            "pressure_crush",
+            "structural_load_break",
         ),
     },
     "money_loopholes": {
@@ -559,6 +671,20 @@ CHANNEL_VARIANT_PRIORITY: dict[str, dict[str, tuple[str, ...]]] = {
             "map_border_spotlight",
             "map_radar_sweep",
         ),
+        "motion_explainer": (
+            "trade_or_reject",
+            "loophole_escape",
+            "courtroom_gavel",
+            "scale_tip_push",
+            "eureka_plan",
+            "domino_push",
+            "crowd_vs_one",
+            "orbit_trajectory_miss",
+            "chase_or_race",
+            "border_standoff",
+            "pressure_crush",
+            "structural_load_break",
+        ),
     },
     "extreme_science": {
         "document_highlight": (
@@ -621,6 +747,20 @@ CHANNEL_VARIANT_PRIORITY: dict[str, dict[str, tuple[str, ...]]] = {
             "map_3d_drone",
             "map_border_spotlight",
         ),
+        "motion_explainer": (
+            "structural_load_break",
+            "orbit_trajectory_miss",
+            "pressure_crush",
+            "domino_push",
+            "crowd_vs_one",
+            "chase_or_race",
+            "eureka_plan",
+            "scale_tip_push",
+            "loophole_escape",
+            "trade_or_reject",
+            "border_standoff",
+            "courtroom_gavel",
+        ),
     },
 }
 
@@ -682,15 +822,23 @@ def _normalize_candidate_variant(raw_variant: str, mode: str) -> str:
     return ""
 
 
-def assign_diverse_visual_variants(beats: list, channel_id: str) -> None:
+def assign_diverse_visual_variants(
+    beats: list,
+    channel_id: str,
+    recent_episode_variants: set[str] | None = None,
+) -> None:
     """全ビートの visual_variant を決定論的に最適割り当てする：
     1. 0秒開幕（Beat 1）は写真系なら必ず枠なし高インパクト演出（full_bleed_callout 等）を優先。
     2. 1本の動画内で同一 visual_variant の重複使用を完全禁止（利用可能候補が尽きるまで 0重複強制）。
-    3. 隣り合うビートで同じ質感グループ（paper / digital_ui / photo / data / geo / kinetic）が連続しないよう異素材ローテーション。
-    4. トランジションも10種全体から文脈に合わせて多彩に分散させる。
+    3. 過去エピソードで使った visual_variant (`recent_episode_variants`) を減点し、エピソード間の被りも防止。
+    4. 隣り合うビートで同じ質感グループが連続しないよう異素材ローテーション。
+    5. トランジションも10種全体から文脈に合わせて多彩に分散させる。
     """
     used_variants: set[str] = set()
+    recent_set = set(recent_episode_variants or ())
     trans_counts: dict[str, int] = {}
+    board_cycle = ("whiteboard", "chalkboard", "notebook", "blueprint_pad")
+    board_idx = 0
     prev_texture: str = ""
     prev_transition: str = ""
     ch_prio = CHANNEL_VARIANT_PRIORITY.get(channel_id, CHANNEL_VARIANT_PRIORITY["geo_mystery"])
@@ -753,8 +901,12 @@ def assign_diverse_visual_variants(beats: list, channel_id: str) -> None:
                 if vid in ("archival_dossier", "polaroid_evidence") and kw_hits == 0:
                     score -= 4.0
 
+                # 5.5 過去エピソード直近で使ったバリアントはエピソード間被り防止のため軽く減点
+                if vid in recent_set:
+                    score -= 2.6
+
                 # 6. BGM無音ドロップや重要ツイストの scale_compare は kinetic_big_punch / domino を優遇
-                if getattr(b, "bgm_drop", False) and vid in ("kinetic_big_punch", "candlestick_crash", "radial_overload_dial", "breaking_news_tv", "cia_redacted"):
+                if getattr(b, "bgm_drop", False) and vid in ("kinetic_big_punch", "candlestick_crash", "radial_overload_dial", "breaking_news_tv", "cia_redacted", "loophole_escape", "structural_load_break", "domino_push"):
                     score += 3.5
 
                 if score > best_score:
@@ -771,6 +923,15 @@ def assign_diverse_visual_variants(beats: list, channel_id: str) -> None:
         # scale_compare の既存フィールドとの整合維持
         if mode == "scale_compare" and chosen in ("unit_grid", "area_bars", "timeline_jump", "versus_cards", "big_stat"):
             b.compare.compare_type = chosen  # type: ignore[assignment]
+
+        # motion_explainer の背景ボード（ホワイトボード／黒板／方眼ノート／設計図）を自動ローテーション
+        if mode == "motion_explainer" and getattr(b, "motion", None) is not None:
+            if b.motion.board_style not in board_cycle:
+                if channel_id == "extreme_science" and chosen in ("structural_load_break", "orbit_trajectory_miss", "pressure_crush"):
+                    b.motion.board_style = "blueprint_pad" if board_idx % 2 == 0 else "chalkboard"
+                else:
+                    b.motion.board_style = board_cycle[board_idx % len(board_cycle)]
+            board_idx += 1
 
         # 補助サブテキスト（SMS差出人・メール件名・検索クエリ・小切手宛先等）が空なら自動補完
         if not (getattr(b, "visual_subtext", "") or "").strip():

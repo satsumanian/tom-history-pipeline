@@ -148,6 +148,7 @@ CHANNELS: dict[str, ChannelConfig] = {
         default_theme="tactical_dark",
         allowed_visual_modes=(
             "archive_collage",
+            "motion_explainer",
             "split_dual_view",
             "map_3d_tilt",
             "globe_zoom",
@@ -209,6 +210,7 @@ CHANNELS: dict[str, ChannelConfig] = {
         default_theme="wallstreet_noir",
         allowed_visual_modes=(
             "archive_collage",
+            "motion_explainer",
             "financial_chart",
             "document_highlight",
             "scale_compare",
@@ -278,6 +280,7 @@ CHANNELS: dict[str, ChannelConfig] = {
         default_theme="blueprint_cyan",
         allowed_visual_modes=(
             "archive_collage",
+            "motion_explainer",
             "telemetry_blueprint",
             "scale_compare",
             "document_highlight",

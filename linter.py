@@ -285,10 +285,65 @@ def _ensure_blueprint_payload(beat, script: GeoEpisodeScript) -> None:
         bp.status_badge = "THRESHOLD EXCEEDED"
 
 
+def _ensure_motion_payload(beat, script: GeoEpisodeScript) -> None:
+    """motion_explainer（棒人間＆物理小道具アニメ）ビートの必須ペイロード欠落を文脈から安全補完する"""
+    m = beat.motion
+    txt = f"{beat.line} {beat.top_banner} {script.title}".lower()
+    if not m.headline.strip():
+        m.headline = (beat.top_banner or script.hook_badge or "HOW IT WORKED")[:36]
+    if not m.prop_name.strip():
+        prop_rules = (
+            ("jet", ("jet", "fighter", "warplane", "harrier")),
+            ("rocket", ("rocket", "orbiter", "probe", "nasa", "mars", "spacecraft", "launch")),
+            ("check", ("check", "cheque", "mailed", "invoice", "receipt")),
+            ("money", ("million", "billion", "dollar", "$", "cash", "cost", "price", "cents", "discount", "points")),
+            ("gavel", ("judge", "court", "lawsuit", "sued", "verdict", "ruled")),
+            ("bolt", ("bolt", "rod", "load", "stress", "walkway", "beam")),
+            ("bridge", ("bridge", "collapse", "tower", "structure")),
+            ("plane", ("plane", "flight", "pilot", "airline", "flying")),
+            ("submarine", ("submarine", "ocean", "deep", "sea", "water", "pressure")),
+            ("flag", ("border", "claim", "island", "country", "territory", "kingdom")),
+            ("megaphone", ("warned", "whistleblower", "ignored", "protest")),
+            ("lightbulb", ("idea", "spotted", "genius", "loophole", "realized", "trick")),
+        )
+        chosen_prop = "contract"
+        for pname, kws in prop_rules:
+            if any(k in txt for k in kws):
+                chosen_prop = pname
+                break
+        m.prop_name = chosen_prop
+    if not m.left_role.strip():
+        if any(k in txt for k in ("engineer", "nasa", "software", "scientist")):
+            m.left_role = "engineer"
+        elif any(k in txt for k in ("pilot", "flight", "jet")):
+            m.left_role = "pilot"
+        else:
+            m.left_role = "civilian"
+    if not m.right_role.strip():
+        if any(k in txt for k in ("judge", "court", "verdict")):
+            m.right_role = "judge"
+        elif any(k in txt for k in ("company", "pepsi", "corporate", "ceo", "executive", "bank", "investors")):
+            m.right_role = "suit"
+        elif any(k in txt for k in ("military", "pentagon", "border", "government")):
+            m.right_role = "soldier"
+        else:
+            m.right_role = "suit"
+    if not m.left_label.strip():
+        m.left_label = "CHALLENGER" if m.left_role == "civilian" else m.left_role.upper()
+    if not m.right_label.strip():
+        m.right_label = "COURT" if m.right_role == "judge" else ("COMPANY" if m.right_role == "suit" else "SYSTEM")
+    if not m.action_caption.strip():
+        m.action_caption = " ".join(strip_vocal_tags(beat.line).split()[:7])
+    if not m.outcome_badge.strip():
+        hl = beat.highlight_words[0].upper() if beat.highlight_words else "KEY MOMENT"
+        m.outcome_badge = hl[:20]
+
+
 def lint_script(
     script: GeoEpisodeScript,
     valid_media_ids: set[str] | None = None,
     channel: str | ChannelConfig | None = None,
+    recent_episode_variants: set[str] | None = None,
 ) -> list[str]:
     """V5 マルチチャンネル二段オチ・0秒アンチスワイプ・指紋分離・コメント連動を検証する"""
     ch = channel if isinstance(channel, ChannelConfig) else get_channel(channel)
@@ -553,6 +608,8 @@ def lint_script(
             _ensure_chart_payload(b, script)
         if b.visual_mode == "telemetry_blueprint":
             _ensure_blueprint_payload(b, script)
+        if b.visual_mode == "motion_explainer":
+            _ensure_motion_payload(b, script)
 
         b.map_action.zoom_scale = max(1.0, min(20.0, float(b.map_action.zoom_scale or 4.5)))
         if b.visual_mode in ("map_3d_tilt", "split_dual_view"):
@@ -638,7 +695,7 @@ def lint_script(
 
     # 9. ハイブリッド字幕（center_impact）配分
     for b in script.beats:
-        if b.visual_mode in ("document_highlight", "scale_compare", "split_dual_view", "financial_chart", "telemetry_blueprint"):
+        if b.visual_mode in ("document_highlight", "scale_compare", "split_dual_view", "financial_chart", "telemetry_blueprint", "motion_explainer"):
             b.caption_style = "lower_focus"
     script.beats[0].caption_style = "lower_focus"
     script.beats[-1].caption_style = "lower_focus"
@@ -678,7 +735,7 @@ def lint_script(
                 b.top_banner = ""
                 banner_count -= 1
 
-    # 11. V6 表現10倍化（全57バリアント）0重複＆異素材ローテーション強制割り当て
-    assign_diverse_visual_variants(script.beats, ch.channel_id)
+    # 11. V7 表現10倍化＋棒人間＆物理モーション（全69バリアント）0重複＆エピソード間被り防止割り当て
+    assign_diverse_visual_variants(script.beats, ch.channel_id, recent_episode_variants=recent_episode_variants)
 
     return errors

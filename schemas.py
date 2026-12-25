@@ -29,7 +29,7 @@ VisualTheme = Literal[
     "lab_sterile",
 ]
 
-# 画面を多彩に変化させる8種の表現モード（既存6種 + Ch.2金融チャート + Ch.3設計図テレメトリ）
+# 画面を多彩に変化させる9種の表現モード（既存8種 + V7 棒人間＆物理モーション解説）
 VisualMode = Literal[
     "globe_zoom",
     "map_3d_tilt",
@@ -39,6 +39,7 @@ VisualMode = Literal[
     "scale_compare",
     "financial_chart",
     "telemetry_blueprint",
+    "motion_explainer",
 ]
 
 # 場面切り替えトランジション種別（V6: 10種シネマティック・トランジション）
@@ -242,6 +243,22 @@ class BlueprintData(BaseModel):
     footnote: str
 
 
+class MotionExplainerData(BaseModel):
+    """V7 棒人間＆物理小道具モーション解説ステージ (motion_explainer) 用ペイロード
+    将来シーン・小道具・背景スタイルを無制限に拡張できるよう文字列ベースで設計する。
+    """
+
+    board_style: str  # "whiteboard" | "chalkboard" | "notebook" | "blueprint_pad"
+    headline: str
+    left_label: str
+    left_role: str  # "civilian" | "suit" | "judge" | "engineer" | "pilot" | "soldier"
+    right_label: str
+    right_role: str
+    prop_name: str  # "jet" | "rocket" | "check" | "money" | "contract" | "gavel" | "bolt" | "bridge" | "flag" | "building" | "plane" | "submarine" | "lightbulb" | "megaphone" | "gear" | "domino"
+    action_caption: str
+    outcome_badge: str
+
+
 class GeoBeat(BaseModel):
     """ショート動画の1ビート（約2.4〜3.0秒の高速カット単位）"""
 
@@ -267,6 +284,7 @@ class GeoBeat(BaseModel):
     compare: CompareData
     chart: ChartData
     blueprint: BlueprintData
+    motion: MotionExplainerData
     fact_source_note: str
 
 

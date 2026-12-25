@@ -192,6 +192,7 @@ def prepare_assets(
                 "scale_compare": "map_whoosh",
                 "financial_chart": "data_tick",
                 "telemetry_blueprint": "sonar_ping",
+                "motion_explainer": "chalk_draw",
             }.get(mode, "data_tick")
             overlay_sfx(fallback_sfx, st, gain_mult=0.85)
 
@@ -230,6 +231,21 @@ def prepare_assets(
         elif variant == "bank_check":
             overlay_sfx("paper_flip", st + 120, gain_mult=0.80)
             overlay_sfx("chalk_draw", st + 380, gain_mult=0.85)
+        elif mode == "motion_explainer":
+            overlay_sfx("chalk_draw", st + 120, gain_mult=0.72)
+            if variant in ("courtroom_gavel", "scale_tip_push"):
+                overlay_sfx("gavel_slam", st + min(760, int(dur * 0.45)), gain_mult=0.88)
+            elif variant in ("structural_load_break", "pressure_crush"):
+                overlay_sfx("error_buzz", st + min(740, int(dur * 0.46)), gain_mult=0.85)
+            elif variant in ("eureka_plan", "loophole_escape"):
+                overlay_sfx("sms_pop", st + min(680, int(dur * 0.44)), gain_mult=0.85)
+            elif variant in ("domino_push", "chase_or_race"):
+                overlay_sfx("flap_click", st + 260, gain_mult=0.90)
+            elif variant == "trade_or_reject":
+                overlay_sfx("paper_flip", st + 260, gain_mult=0.78)
+                overlay_sfx("error_buzz", st + min(800, int(dur * 0.50)), gain_mult=0.72)
+            else:
+                overlay_sfx("map_whoosh", st + 340, gain_mult=0.68)
         elif mode == "document_highlight":
             overlay_sfx("marker_swipe", st + 340, gain_mult=0.95)
         elif mode == "financial_chart":

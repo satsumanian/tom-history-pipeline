@@ -104,6 +104,8 @@ def _compact_draft_for_review(draft: GeoEpisodeScript) -> str:
             sb["chart"] = b["chart"]
         elif b["visual_mode"] == "telemetry_blueprint":
             sb["blueprint"] = b["blueprint"]
+        elif b["visual_mode"] == "motion_explainer":
+            sb["motion"] = b["motion"]
         elif b["visual_mode"] in ("globe_zoom", "map_3d_tilt", "split_dual_view"):
             sb["map_action"] = {
                 "lat": b["map_action"]["target_lat"],
@@ -470,8 +472,14 @@ def main():
     if final_script.bgm_mood not in ch.allowed_bgms:
         final_script.bgm_mood = pref_bgm  # type: ignore[assignment]
 
-    print("[5/6] Running deterministic V5 Linter (double-payoff, anti-swipe, fingerprint isolation)...", flush=True)
-    lint_errors = lint_script(final_script, valid_media_ids=valid_media_ids, channel=ch)
+    # 直近2話で使用した visual_variant を取得し、エピソード間の演出被りを回避
+    recent_variants: set[str] = set()
+    for prev_ep in memory.get("completed_episodes", [])[-2:]:
+        for rv in prev_ep.get("used_variants", []):
+            recent_variants.add(rv)
+
+    print("[5/6] Running deterministic V7 Linter (double-payoff, anti-swipe, 69-variant + cross-episode dedup)...", flush=True)
+    lint_errors = lint_script(final_script, valid_media_ids=valid_media_ids, channel=ch, recent_episode_variants=recent_variants)
     for fix_pass in range(2):
         if not lint_errors:
             break
@@ -492,7 +500,7 @@ def main():
                 final_script.visual_theme = pref_theme  # type: ignore[assignment]
             if final_script.bgm_mood not in ch.allowed_bgms:
                 final_script.bgm_mood = pref_bgm  # type: ignore[assignment]
-            lint_errors = lint_script(final_script, valid_media_ids=valid_media_ids, channel=ch)
+            lint_errors = lint_script(final_script, valid_media_ids=valid_media_ids, channel=ch, recent_episode_variants=recent_variants)
         except Exception as e:
             print(f"      [Warning] Auto-fix pass paused due to API error ({str(e)[:100]}). Keeping compiled Round 3 script.", flush=True)
             break
@@ -574,6 +582,7 @@ def main():
                 "visual_theme": final_script.visual_theme,
                 "bgm_mood": final_script.bgm_mood,
                 "used_angles": final_script.used_angles[:5],
+                "used_variants": sorted({b.visual_variant for b in final_script.beats if b.tier == "shared" and b.visual_variant}),
             }
         )
         ch.memory_path.write_text(json.dumps(memory, indent=2, ensure_ascii=False), encoding="utf-8")

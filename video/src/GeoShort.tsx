@@ -14,6 +14,7 @@ import { CompareStage } from "./CompareStage";
 import { DocumentStage } from "./DocumentStage";
 import { GeoMapStage } from "./GeoMapStage";
 import { CaptionFontLoader, CommentPromptOverlay, KineticCaption, TopOverlayHeader } from "./MotionCaptions";
+import { MotionExplainerStage } from "./motion/MotionExplainerStage";
 import { SplitDualStage } from "./SplitDualStage";
 import { getTheme } from "./themes";
 import { GeoTimelineData } from "./types";
@@ -237,6 +238,16 @@ export const GeoShort: React.FC<GeoShortProps> = ({ timeline }) => {
 
                 {beat.visual_mode === "telemetry_blueprint" && (
                     <BlueprintStage beat={beat} theme={theme} beatLocalFrame={beatLocalFrame} fps={fps} />
+                )}
+
+                {beat.visual_mode === "motion_explainer" && (
+                    <MotionExplainerStage
+                        beat={beat}
+                        theme={theme}
+                        beatLocalFrame={beatLocalFrame}
+                        beatDurationFrames={beatDurationFrames}
+                        fps={fps}
+                    />
                 )}
             </AbsoluteFill>
 

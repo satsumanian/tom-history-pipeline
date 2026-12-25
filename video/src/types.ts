@@ -11,7 +11,8 @@ export type VisualMode =
     | "archive_collage"
     | "scale_compare"
     | "financial_chart"
-    | "telemetry_blueprint";
+    | "telemetry_blueprint"
+    | "motion_explainer";
 
 export type TransitionType =
     | "whip_zoom"
@@ -129,6 +130,18 @@ export interface BlueprintData {
     footnote: string;
 }
 
+export interface MotionExplainerData {
+    board_style?: "whiteboard" | "chalkboard" | "notebook" | "blueprint_pad" | string;
+    headline: string;
+    left_label: string;
+    left_role: string;
+    right_label: string;
+    right_role: string;
+    prop_name: string;
+    action_caption: string;
+    outcome_badge: string;
+}
+
 export interface WordTiming {
     word: string;
     start_ms: number;
@@ -158,6 +171,7 @@ export interface GeoBeat {
     compare: CompareData;
     chart?: ChartData;
     blueprint?: BlueprintData;
+    motion?: MotionExplainerData;
     start_ms: number;
     end_ms: number;
     start_frame: number;
