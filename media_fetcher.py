@@ -250,7 +250,13 @@ def _select_with_gemini_vision(
     if not valid_indices:
         return candidates[:max_picks]
 
-    for model_name in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
+    review_pref = os.environ.get("GEMINI_REVIEW_MODEL", "gemini-3.8-flash").strip()
+    vision_chain: list[str] = []
+    for _m in (review_pref, "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        if _m and _m not in vision_chain:
+            vision_chain.append(_m)
+
+    for model_name in vision_chain:
         try:
             resp = client.models.generate_content(
                 model=model_name,

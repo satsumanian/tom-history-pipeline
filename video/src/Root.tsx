@@ -10,6 +10,7 @@ import {
     YouTubeIcon,
 } from "./BrandAssets";
 import { EMPTY_TIMELINE, GeoShort, GeoShortProps } from "./GeoShort";
+import { ShortThumbnail } from "./ShortThumbnail";
 import { GeoTimelineData } from "./types";
 
 const calculateMetadata: CalculateMetadataFunction<GeoShortProps> = async () => {
@@ -45,6 +46,14 @@ export const RemotionRoot: React.FC = () => {
                 component={GeoShort}
                 durationInFrames={1200}
                 fps={30}
+                width={1080}
+                height={1920}
+                defaultProps={{ timeline: EMPTY_TIMELINE }}
+                calculateMetadata={calculateMetadata}
+            />
+            <Still
+                id="ShortThumbnail"
+                component={ShortThumbnail}
                 width={1080}
                 height={1920}
                 defaultProps={{ timeline: EMPTY_TIMELINE }}

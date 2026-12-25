@@ -275,6 +275,91 @@ def upload_to_youtube(
     return out
 
 
+def upload_youtube_thumbnail(
+    creds: Credentials,
+    video_id: str,
+    thumb_path: Path,
+    ch: ChannelConfig,
+) -> dict:
+    """YouTube Shorts 公式仕様に準拠し、動画処理完了 (processingStatus=succeeded) を待機してからカスタムサムネイルを登録する"""
+    if os.environ.get("ENABLE_AUTO_THUMBNAIL", "true").strip().lower() == "false":
+        return {"status": "disabled"}
+    if not thumb_path.exists():
+        return {"status": "skipped_missing_file"}
+
+    youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+
+    # Google公式仕様: Shortsは processingDetails.processingStatus == "succeeded" になってから thumbnails.set を呼ぶ必要がある
+    proc_status = "unknown"
+    for poll_idx in range(1, 10):
+        try:
+            info = youtube.videos().list(part="processingDetails,status", id=video_id).execute()
+            items = info.get("items") or []
+            if items:
+                proc_status = (items[0].get("processingDetails") or {}).get("processingStatus", "unknown")
+                up_status = (items[0].get("status") or {}).get("uploadStatus", "")
+                print(
+                    f"[Publish/Thumbnail/{ch.display_name}] 処理状況確認 ({poll_idx}/9): processing={proc_status}, upload={up_status}",
+                    flush=True,
+                )
+                if proc_status == "succeeded" or up_status == "processed":
+                    break
+                if proc_status in ("failed", "terminated"):
+                    return {"status": "skipped_video_failed", "processing_status": proc_status}
+        except HttpError as e:
+            err_body = e.content.decode("utf-8", errors="ignore") if getattr(e, "content", None) else str(e)
+            if e.resp.status == 403:
+                print(
+                    f"  [Thumbnail Poll] 読み取りスコープ未付与のため18秒待機後に thumbnails.set を直接実行します。",
+                    flush=True,
+                )
+                time.sleep(18)
+                break
+            print(f"  [Thumbnail Poll Warn] HTTP {e.resp.status}: {err_body[:120]}", flush=True)
+        except Exception as e:
+            print(f"  [Thumbnail Poll Warn] {str(e)[:120]}", flush=True)
+        time.sleep(8)
+
+    # thumbnails.set を最大2回試行（処理完了直後の反映ラグを吸収）
+    last_err = ""
+    for attempt in range(1, 3):
+        try:
+            print(f"[Publish/Thumbnail/{ch.display_name}] カスタムサムネイルを登録中 ({thumb_path.name}, 試行 {attempt}/2)...", flush=True)
+            media = MediaFileUpload(str(thumb_path), mimetype="image/jpeg", resumable=False)
+            res = youtube.thumbnails().set(videoId=video_id, media_body=media).execute()
+            items = res.get("items") or []
+            thumb_url = ((items[0].get("high") or items[0].get("default") or {}).get("url", "")) if items else ""
+            print(f"  [Thumbnail Done/{ch.display_name}] カスタムサムネイル設定完了!", flush=True)
+            return {
+                "status": "uploaded",
+                "processing_status": proc_status,
+                "file": thumb_path.name,
+                "url": thumb_url,
+            }
+        except HttpError as e:
+            err_body = e.content.decode("utf-8", errors="ignore") if getattr(e, "content", None) else str(e)
+            last_err = f"HTTP {e.resp.status}: {err_body[:240]}"
+            if e.resp.status == 403 and any(k in err_body.lower() for k in ("forbidden", "verified", "permission", "custom")):
+                print(
+                    f"  [Thumbnail Skip/{ch.display_name}] アカウントの電話番号認証（中級者向け機能）が未有効のためカスタムサムネイルをスキップしました。",
+                    flush=True,
+                )
+                return {
+                    "status": "requires_phone_verification",
+                    "reason": "YouTube Studio > 設定 > チャンネル > 機能の利用資格 で「中級者向け機能（電話番号確認）」を有効化すると自動設定が通ります。",
+                    "detail": last_err,
+                }
+            if attempt < 2:
+                time.sleep(6)
+        except Exception as e:
+            last_err = str(e)
+            if attempt < 2:
+                time.sleep(6)
+
+    print(f"  [Thumbnail Warning/{ch.display_name}] サムネイル設定スキップ: {last_err}", flush=True)
+    return {"status": "failed", "reason": last_err}
+
+
 def post_youtube_engagement_comment(
     creds: Credentials,
     video_id: str,
@@ -717,6 +802,7 @@ def main():
     yt_mp4 = ch.output_dir / "final_youtube.mp4"
     if not yt_mp4.exists():
         yt_mp4 = ch.output_dir / "final.mp4"
+    yt_thumb = ch.output_dir / "thumbnail_youtube.jpg"
     tt_mp4 = ch.output_dir / "final_tiktok.mp4"
 
     tl_yt_path = ch.output_dir / "timeline_youtube.json"
@@ -742,6 +828,10 @@ def main():
             "studio_url": "https://studio.youtube.com/video/DRY_RUN_ID/edit",
             **sched_preview,
         }
+        receipt["youtube_thumbnail"] = {
+            "status": "dry_run",
+            "file": yt_thumb.name if yt_thumb.exists() else "thumbnail_youtube.jpg (will render)",
+        }
         receipt["youtube_comment"] = {
             "status": "dry_run",
             "text": meta["engagement_comment"],
@@ -757,8 +847,10 @@ def main():
             else:
                 receipt["youtube"] = {"status": "skipped", "reason": "MP4 file missing"}
 
-            # 動画アップロード成功時、投稿主の議論コメントを YouTube Data API で自動書き込み
+            # 動画アップロード成功時、Shorts処理完了を確認してからカスタムサムネイル＆投稿主コメントを自動設定
             vid_id = (receipt.get("youtube") or {}).get("video_id")
+            if vid_id and receipt.get("youtube_thumbnail", {}).get("status") != "uploaded":
+                receipt["youtube_thumbnail"] = upload_youtube_thumbnail(creds, vid_id, yt_thumb, ch)
             if vid_id and receipt.get("youtube_comment", {}).get("status") != "posted":
                 receipt["youtube_comment"] = post_youtube_engagement_comment(creds, vid_id, meta["engagement_comment"], ch)
 

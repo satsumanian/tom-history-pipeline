@@ -25,21 +25,42 @@ from schemas import DebateFeedback, GeoEpisodeScript
 
 load_dotenv()
 
-PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-MODEL_CHAIN = [PRIMARY_MODEL]
-for fallback_m in (
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3.1-flash-lite",
+PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+REVIEW_MODEL = os.environ.get("GEMINI_REVIEW_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+
+# 案A ハイブリッド構成：
+# - 執筆(Round 1)・最終統合(Round 3)・Linter修正は最上位 gemini-4-hydrogen を優先
+# - 事実監査・批評レビュー(Round 2)は別枠クォータの最新フルサイズ gemini-3.8-flash へ分散
+CREATIVE_MODEL_CHAIN: list[str] = []
+for _m in (
+    PRIMARY_MODEL,
+    "gemini-4-hydrogen",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
-    "gemini-3-flash-preview",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
 ):
-    if fallback_m not in MODEL_CHAIN:
-        MODEL_CHAIN.append(fallback_m)
+    if _m and _m not in CREATIVE_MODEL_CHAIN:
+        CREATIVE_MODEL_CHAIN.append(_m)
 
-ACTIVE_MODEL = MODEL_CHAIN[0]
+REVIEW_MODEL_CHAIN: list[str] = []
+for _m in (
+    REVIEW_MODEL,
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+):
+    if _m and _m not in REVIEW_MODEL_CHAIN:
+        REVIEW_MODEL_CHAIN.append(_m)
+
+MODEL_CHAIN = CREATIVE_MODEL_CHAIN
+ACTIVE_MODEL = CREATIVE_MODEL_CHAIN[0]
+USED_MODELS_LOG: list[str] = []
 EXHAUSTED_MODELS: set[str] = set()
+CONGESTED_COUNTS: dict[str, int] = {}
 
 
 def _make_genai_client(ch: ChannelConfig) -> genai.Client:
@@ -49,7 +70,7 @@ def _make_genai_client(ch: ChannelConfig) -> genai.Client:
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
-            timeout=95000,
+            timeout=65000,
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
@@ -187,13 +208,19 @@ def call_structured(
     user_content: str,
     schema_cls,
     temperature: float = 0.7,
+    model_chain: list[str] | None = None,
 ):
-    """構造化JSON出力を呼び出す（思考トークン上限1024＋RPM/日次枯渇分離＋多段モデルフォールバック）"""
+    """構造化JSON出力を呼び出す（ハイブリッドモデル分離＋思考トークン上限＋RPM/日次枯渇分離＋多段フォールバック）"""
     global ACTIVE_MODEL
+    chain = model_chain or CREATIVE_MODEL_CHAIN
     last_err = None
 
     for wave in range(3):
-        for model_name in MODEL_CHAIN:
+        # 同一実行内で2回以上503/504を出した混雑モデルは一時的に末尾へ後回しし、無駄な待ち時間を防ぐ
+        ordered_chain = [m for m in chain if CONGESTED_COUNTS.get(m, 0) < 2] + [
+            m for m in chain if CONGESTED_COUNTS.get(m, 0) >= 2
+        ]
+        for model_name in ordered_chain:
             if model_name in EXHAUSTED_MODELS:
                 continue
             try:
@@ -211,7 +238,8 @@ def call_structured(
                         config=types.GenerateContentConfig(**cfg_kwargs),
                     )
                 except Exception as inner_e:
-                    if "thinking" in str(inner_e).lower() and "400" in str(inner_e):
+                    inner_low = str(inner_e).lower()
+                    if ("thinking" in inner_low or "budget" in inner_low) and ("400" in inner_low or "invalid_argument" in inner_low):
                         cfg_kwargs.pop("thinking_config", None)
                         response = client.models.generate_content(
                             model=model_name,
@@ -222,6 +250,8 @@ def call_structured(
                         raise
 
                 ACTIVE_MODEL = model_name
+                if model_name not in USED_MODELS_LOG:
+                    USED_MODELS_LOG.append(model_name)
                 usage = getattr(response, "usage_metadata", None)
                 tokens = {
                     "input": getattr(usage, "prompt_token_count", 0) if usage else 0,
@@ -261,6 +291,7 @@ def call_structured(
                         "remoteprotocol",
                     )
                 ):
+                    CONGESTED_COUNTS[model_name] = CONGESTED_COUNTS.get(model_name, 0) + 1
                     print(f"      [Retry/Switch] `{model_name}` 一時混雑/タイムアウト ({err_s[:60]}) のため次候補へ切替ます...", flush=True)
                     time.sleep(2)
                     continue
@@ -308,7 +339,7 @@ def main():
 
     print(
         f"[1/6] [{ch.display_name}] {series_badge} — {current_topic['id']} ({current_topic['region_label']}) "
-        f"[Models: {' -> '.join(MODEL_CHAIN[:4])}]",
+        f"[Creative: {' -> '.join(CREATIVE_MODEL_CHAIN[:3])} | Review: {' -> '.join(REVIEW_MODEL_CHAIN[:2])}]",
         flush=True,
     )
 
@@ -364,21 +395,23 @@ def main():
         total_in += u["input"]
         total_out += u["output"]
 
-    # Round 1: Investigative Writer
-    print("[2/6] Round 1 - Writer drafting V5 Double-Payoff 20-beat script...", flush=True)
+    # Round 1: Investigative Writer (最上位 Creative チェーン)
+    print(f"[2/6] Round 1 - Writer drafting V6 20-beat script ({CREATIVE_MODEL_CHAIN[0]})...", flush=True)
     writer_input = (
         f"TOPIC DATA:\n{topic_data_str}\n"
         f"AVAILABLE VERIFIED MEDIA:\n{media_context}\n\n"
         f"AVOID REPEATING (PAST EPISODES):\n{avoid_summary}\n\n"
         f"SOURCE NOTES:\n{source_notes}"
     )
-    draft, u1 = call_structured(client, load_prompt(ch, "1_writer.txt"), writer_input, GeoEpisodeScript, temperature=0.75)
+    draft, u1 = call_structured(
+        client, load_prompt(ch, "1_writer.txt"), writer_input, GeoEpisodeScript, temperature=0.75, model_chain=CREATIVE_MODEL_CHAIN
+    )
     add_usage(u1)
     draft_compact = draft.model_dump_json()
     draft_slim = _compact_draft_for_review(draft)
 
-    # Round 2: Fact Auditor & Retention Director
-    print("[3/6] Round 2 - Fact Auditor & Retention Editor reviewing script...", flush=True)
+    # Round 2: Fact Auditor & Retention Director (クォータ分散 Review チェーン)
+    print(f"[3/6] Round 2 - Fact Auditor & Retention Editor reviewing ({REVIEW_MODEL_CHAIN[0]})...", flush=True)
     auditor_input = (
         f"TOPIC DATA:\n{topic_data_str}\n"
         f"AVAILABLE VERIFIED MEDIA:\n{media_context}\n\n"
@@ -386,7 +419,9 @@ def main():
         f"DRAFT JSON:\n{draft_slim}"
     )
     try:
-        fact_fb, u2 = call_structured(client, load_prompt(ch, "2_historian.txt"), auditor_input, DebateFeedback, temperature=0.25)
+        fact_fb, u2 = call_structured(
+            client, load_prompt(ch, "2_historian.txt"), auditor_input, DebateFeedback, temperature=0.25, model_chain=REVIEW_MODEL_CHAIN
+        )
         add_usage(u2)
     except Exception as e:
         print(f"      [Fallback] Fact Auditor が混雑でタイムアウトしたためスキップして続行します ({str(e)[:80]})", flush=True)
@@ -399,14 +434,16 @@ def main():
         f"DRAFT JSON:\n{draft_slim}"
     )
     try:
-        critic_fb, u3 = call_structured(client, load_prompt(ch, "3_critic.txt"), critic_input, DebateFeedback, temperature=0.45)
+        critic_fb, u3 = call_structured(
+            client, load_prompt(ch, "3_critic.txt"), critic_input, DebateFeedback, temperature=0.45, model_chain=REVIEW_MODEL_CHAIN
+        )
         add_usage(u3)
     except Exception as e:
         print(f"      [Fallback] Retention Editor が混雑でタイムアウトしたためスキップして続行します ({str(e)[:80]})", flush=True)
         critic_fb = DebateFeedback(score=8, must_fix=[])
 
-    # Round 3: Showrunner Compile + Linter Auto-Fix
-    print("[4/6] Round 3 - Showrunner compiling final production script...", flush=True)
+    # Round 3: Showrunner Compile + Linter Auto-Fix (最上位 Creative チェーン)
+    print(f"[4/6] Round 3 - Showrunner compiling final production script ({CREATIVE_MODEL_CHAIN[0]})...", flush=True)
     showrunner_input = (
         f"TOPIC DATA:\n{topic_data_str}\n"
         f"AVAILABLE VERIFIED MEDIA:\n{media_context}\n\n"
@@ -416,7 +453,9 @@ def main():
         f"RETENTION EDITOR MUST-FIX:\n{critic_fb.model_dump_json()}"
     )
     try:
-        final_script, u4 = call_structured(client, load_prompt(ch, "4_showrunner.txt"), showrunner_input, GeoEpisodeScript, temperature=0.4)
+        final_script, u4 = call_structured(
+            client, load_prompt(ch, "4_showrunner.txt"), showrunner_input, GeoEpisodeScript, temperature=0.4, model_chain=CREATIVE_MODEL_CHAIN
+        )
         add_usage(u4)
     except Exception as e:
         print(
@@ -485,7 +524,7 @@ def main():
     yt_words = readability["youtube_words"]
     log_md = [
         f"# [{ch.display_name}] {series_badge}: {final_script.title} (`{final_script.episode_id}`)",
-        f"- **Active Model:** `{ACTIVE_MODEL}`",
+        f"- **Active Models:** `{', '.join(USED_MODELS_LOG) if USED_MODELS_LOG else ACTIVE_MODEL}`",
         f"- **Theme / BGM / Font:** `{final_script.visual_theme}` / `{final_script.bgm_mood}` / `{ch.font_profile}`",
         f"- **Hook Badge (0:00):** `{final_script.hook_badge}`",
         f"- **Comment Prompt Pill:** `{final_script.comment_prompt_badge}`",

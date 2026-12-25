@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from PIL import Image
 from scipy import signal
 
 from audio_studio import ASSETS_AUDIO_DIR, SR, ensure_audio_assets
@@ -278,6 +279,34 @@ def prepare_assets(
     return timeline
 
 
+def render_youtube_thumbnail(npx_cmd: str, out_jpg: Path) -> float | None:
+    """YouTube Shorts 専用カスタムサムネイル (9:16 1080x1920 JPEG / 2MB未満保証) を Remotion Still で自動書き出しする"""
+    print(f"[2.5/2] Rendering Shorts Custom Thumbnail -> {out_jpg} ...", flush=True)
+    cmd = [
+        npx_cmd,
+        "remotion",
+        "still",
+        "src/index.ts",
+        "ShortThumbnail",
+        str(out_jpg),
+        "--image-format=jpeg",
+        "--jpeg-quality=92",
+    ]
+    try:
+        subprocess.run(cmd, cwd=str(VIDEO_DIR), check=True)
+        # YouTube Data API のサムネイル上限 (2MB) を確実に下回るようチェック＆必要時圧縮
+        if out_jpg.exists() and out_jpg.stat().st_size > 1_900_000:
+            with Image.open(out_jpg) as img:
+                img.convert("RGB").save(out_jpg, format="JPEG", quality=82, optimize=True)
+        if out_jpg.exists():
+            kb = round(out_jpg.stat().st_size / 1024, 1)
+            print(f"  [Thumbnail Done] {out_jpg.name} ({kb} KB)", flush=True)
+            return kb
+    except Exception as e:
+        print(f"  [Thumbnail Warning] サムネイル自動書き出しをスキップしました ({str(e)[:120]})", flush=True)
+    return None
+
+
 def render_single_mp4(npx_cmd: str, out_mp4: Path, label: str, timeline: dict) -> float:
     """現在 video/public に同期されているタイムライン・音声で1本のMP4をレンダリングする"""
     print(
@@ -383,10 +412,15 @@ def main():
         last_timeline = tl
         save_state("render", "running", {"episode_id": tl["episode_id"], "target": label, "total_frames": tl["total_frames"]}, channel=ch)
         size_mb = render_single_mp4(npx_cmd, mp4_p, label, tl)
+        thumb_kb = None
+        if mp4_p.name in ("final_youtube.mp4", "final.mp4"):
+            thumb_kb = render_youtube_thumbnail(npx_cmd, OUTPUT_DIR / "thumbnail_youtube.jpg")
         rendered_results.append(
             {
                 "label": label,
                 "mp4_path": str(mp4_p),
+                "thumbnail_path": str(OUTPUT_DIR / "thumbnail_youtube.jpg") if thumb_kb else None,
+                "thumbnail_kb": thumb_kb,
                 "size_mb": size_mb,
                 "duration_sec": round(tl["total_duration_ms"] / 1000.0, 2),
             }

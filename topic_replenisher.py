@@ -213,10 +213,11 @@ def replenish_if_needed(
         http_options=types.HttpOptions(timeout=120000, retry_options=types.HttpRetryOptions(attempts=1)),
     )
 
-    primary = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
-    models = [primary] + [
-        m for m in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash") if m != primary
-    ]
+    primary = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+    models: list[str] = []
+    for _m in (primary, "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        if _m and _m not in models:
+            models.append(_m)
     sys_prompt = REPLENISH_PROMPTS.get(ch.channel_id, REPLENISH_PROMPTS["geo_mystery"])
 
     batch_result = None

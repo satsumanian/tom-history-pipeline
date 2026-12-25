@@ -203,11 +203,13 @@ jobs:
           RENDER_TARGET: ${{ inputs.render_target || vars.RENDER_TARGET || 'youtube' }}
           ENABLE_AUTO_PUBLISH: "true"
           ENABLE_AUTO_COMMENT: ${{ vars.ENABLE_AUTO_COMMENT || 'true' }}
+          ENABLE_AUTO_THUMBNAIL: ${{ vars.ENABLE_AUTO_THUMBNAIL || 'true' }}
           ENABLE_TIKTOK_PUBLISH: ${{ vars.ENABLE_TIKTOK_PUBLISH || 'false' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_MONEY_LOOPHOLES: ${{ secrets.GEMINI_API_KEY_MONEY_LOOPHOLES }}
           GEMINI_API_KEY_EXTREME_SCIENCE: ${{ secrets.GEMINI_API_KEY_EXTREME_SCIENCE }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-3.8-flash' }}
           GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
           GEMINI_TTS_DELAY_SEC: "21.0"
           MUSE_EMAIL_TO: ${{ secrets.MUSE_EMAIL_TO }}
@@ -286,6 +288,7 @@ jobs:
           if-no-files-found: ignore
           path: |
             ${{ matrix.output_dir }}/final_youtube.mp4
+            ${{ matrix.output_dir }}/thumbnail_youtube.jpg
             ${{ matrix.output_dir }}/final_tiktok.mp4
             ${{ matrix.output_dir }}/script.json
             ${{ matrix.output_dir }}/debate_log.md
