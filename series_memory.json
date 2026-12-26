@@ -1,5 +1,5 @@
 {
-  "episode_count": 15,
+  "episode_count": 16,
   "completed_episodes": [
     {
       "ep": 1,
@@ -181,6 +181,19 @@
         "exclave_border_isolation",
         "video_kiosk_customs",
         "secession_threat_history"
+      ]
+    },
+    {
+      "ep": 16,
+      "id": "kaliningrad_russia_enclave",
+      "category": "border_anomaly",
+      "visual_theme": "tactical_dark",
+      "bgm_mood": "tense_geopolitics",
+      "used_angles": [
+        "enclave_geography",
+        "potsdam_conference",
+        "soviet_collapse",
+        "transit_visa_nightmare"
       ]
     }
   ]
