@@ -1,5 +1,5 @@
 {
-  "episode_count": 16,
+  "episode_count": 17,
   "completed_episodes": [
     {
       "ep": 1,
@@ -194,6 +194,19 @@
         "potsdam_conference",
         "soviet_collapse",
         "transit_visa_nightmare"
+      ]
+    },
+    {
+      "ep": 17,
+      "id": "derbyshire_county_anomaly",
+      "category": "border_anomaly",
+      "visual_theme": "vintage_parchment",
+      "bgm_mood": "mystery_pulse",
+      "used_angles": [
+        "industrial_rivalry",
+        "estate_property_lines",
+        "canal_engineering",
+        "hand_carved_rock"
       ]
     }
   ]
