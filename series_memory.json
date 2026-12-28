@@ -1,5 +1,5 @@
 {
-  "episode_count": 17,
+  "episode_count": 18,
   "completed_episodes": [
     {
       "ep": 1,
@@ -207,6 +207,19 @@
         "estate_property_lines",
         "canal_engineering",
         "hand_carved_rock"
+      ]
+    },
+    {
+      "ep": 18,
+      "id": "little_diomede_settlement",
+      "category": "isolated_settlement",
+      "visual_theme": "cold_alert",
+      "bgm_mood": "arctic_ambient",
+      "used_angles": [
+        "international_date_line_glitch",
+        "arctic_isolation_geography",
+        "bering_strait_superpower_divide",
+        "human_resilience_hardship"
       ]
     }
   ]

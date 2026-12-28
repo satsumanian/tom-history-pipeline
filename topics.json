@@ -1053,5 +1053,118 @@
     "human_wildcard": "Families separated by international travel restrictions frequently meet inside the library reading room without officially clearing border control checkpoints.",
     "debate_seed": "Is sharing a public building across international lines a security hazard or a symbol of peace?",
     "used": false
+  },
+  {
+    "id": "point_roberts_exclave",
+    "category": "border_anomaly",
+    "region_label": "POINT ROBERTS, WASHINGTON",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 48.9856,
+    "center_lon": -123.0735,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States",
+      "Canada"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Point Roberts, Washington"
+    ],
+    "media_queries": [
+      "Point Roberts Washington border",
+      "Point Roberts US Canada border fence"
+    ],
+    "hook_paradox": "Why must American school kids cross an international border twice daily just to attend class?",
+    "comparison_anchor": "roughly the size of Manhattan compressed into a tiny jagged peninsula",
+    "locked_payoff": "The 49th parallel border split the peninsula cleanly in two, leaving this tip completely detached from the US mainland.",
+    "human_wildcard": "Residents rely entirely on mail delivery routed through Canada and once petitioned to become part of British Columbia during the pandemic border closures.",
+    "debate_seed": "Should Point Roberts be legally transferred to Canada to end its bizarre isolation?",
+    "used": false
+  },
+  {
+    "id": "little_diomede_settlement",
+    "category": "isolated_settlement",
+    "region_label": "LITTLE DIOMEDE ISLAND, ALASKA",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "arctic_ambient",
+    "center_lat": 65.7516,
+    "center_lon": -168.9247,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Diomede, Alaska"
+    ],
+    "media_queries": [
+      "Little Diomede island village Alaska",
+      "Diomede islands Bering Strait view of Russia"
+    ],
+    "hook_paradox": "How can you look across a narrow channel and physically see tomorrow from today?",
+    "comparison_anchor": "a tiny volcanic rock smaller than a standard airport runway",
+    "locked_payoff": "The International Date Line passes directly between the Diomede islands, separating US Alaska from Russian Siberia by just two and a half miles.",
+    "human_wildcard": "Residents brave extreme Arctic isolation, relying on infrequent helicopter drops for mail and essential supplies.",
+    "debate_seed": "Would a bridge connecting the US and Russia across the Bering Strait be a geopolitical disaster?",
+    "used": true
+  },
+  {
+    "id": "jan_mayen_volcano",
+    "category": "isolated_settlement",
+    "region_label": "JAN MAYEN, NORWAY",
+    "preferred_theme": "satellite_earth",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": 70.993,
+    "center_lon": -8.668,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Norway"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Jan Mayen"
+    ],
+    "media_queries": [
+      "Jan Mayen island volcano Norway",
+      "isolated Arctic weather station Jan Mayen"
+    ],
+    "hook_paradox": "Why is an island with zero permanent residents heavily contested by Europe's top weather agencies?",
+    "comparison_anchor": "roughly the land area of Washington D.C. rising steeply out of the freezing Arctic Ocean",
+    "locked_payoff": "It serves as a critical meteorological anchor point in the North Atlantic, prompting Norway to maintain a rotating staff of military and scientific personnel.",
+    "human_wildcard": "Supplies can only be delivered a few times a year because the island lacks any natural harbor or safe landing strip for commercial jets.",
+    "debate_seed": "Should remote Arctic islands without indigenous populations be turned into unpopulated nature reserves?",
+    "used": false
+  },
+  {
+    "id": "whittier_alaska_town",
+    "category": "isolated_settlement",
+    "region_label": "WHITTIER, ALASKA",
+    "preferred_theme": "cold_alert",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 60.7733,
+    "center_lon": -148.6803,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Whittier, Alaska"
+    ],
+    "media_queries": [
+      "Whittier Alaska all residents in one building",
+      "Begich Towers Whittier Alaska"
+    ],
+    "hook_paradox": "Why do nearly all residents of this entire town live, work, and sleep under one single roof?",
+    "comparison_anchor": "a small military installation converted into a self-contained vertical city",
+    "locked_payoff": "Built as a secret Cold War army barracks, the massive concrete building shields inhabitants from relentless winds and heavy snowfall.",
+    "human_wildcard": "Residents can walk to the post office, police station, grocery store, and church without ever stepping outside into the freezing weather.",
+    "debate_seed": "Would you trade traditional suburban life to live inside a single self-contained mega-building?",
+    "used": false
   }
 ]
