@@ -1,5 +1,5 @@
 {
-  "episode_count": 18,
+  "episode_count": 19,
   "completed_episodes": [
     {
       "ep": 1,
@@ -220,6 +220,19 @@
         "arctic_isolation_geography",
         "bering_strait_superpower_divide",
         "human_resilience_hardship"
+      ]
+    },
+    {
+      "ep": 19,
+      "id": "campione_d_italia_enclave",
+      "category": "border_anomaly",
+      "visual_theme": "editorial_vox",
+      "bgm_mood": "quirky_investigative",
+      "used_angles": [
+        "enclave_surrounded_geography",
+        "swiss_economic_integration",
+        "medieval_abbey_legacy",
+        "wwii_oss_intelligence_base"
       ]
     }
   ]

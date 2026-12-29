@@ -993,7 +993,7 @@
     "locked_payoff": "A medieval noble willed his estate to a Milanese abbey in 777 AD, leaving the village permanently tied to Italy despite being completely surrounded by Switzerland.",
     "human_wildcard": "During World War II, American OSS intelligence agents used the isolated Italian enclave as a secret base right under Mussolini's nose.",
     "debate_seed": "Should ancient micro-enclaves like this be forced to merge into their host country?",
-    "used": false
+    "used": true
   },
   {
     "id": "coober_pedy_underground",
