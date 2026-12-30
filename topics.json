@@ -1022,7 +1022,7 @@
     "locked_payoff": "Scorching summer temperatures exceeding 115 degrees Fahrenheit forced early opal miners to hollow out homes, churches, and hotels inside solid sandstone hills.",
     "human_wildcard": "Locals renovating their underground homes frequently dig out new subterranean living rooms and accidentally hit massive veins of valuable opals.",
     "debate_seed": "Would you live completely underground to escape extreme summer heat waves?",
-    "used": false
+    "used": true
   },
   {
     "id": "haskell_library_border",

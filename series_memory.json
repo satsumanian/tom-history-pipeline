@@ -1,5 +1,5 @@
 {
-  "episode_count": 19,
+  "episode_count": 20,
   "completed_episodes": [
     {
       "ep": 1,
@@ -233,6 +233,20 @@
         "swiss_economic_integration",
         "medieval_abbey_legacy",
         "wwii_oss_intelligence_base"
+      ]
+    },
+    {
+      "ep": 20,
+      "id": "coober_pedy_underground",
+      "category": "isolated_settlement",
+      "visual_theme": "vintage_parchment",
+      "bgm_mood": "cinematic_discovery",
+      "used_angles": [
+        "dugout_room_interior",
+        "sandstone_cliff_entrance",
+        "opal_vein_macro",
+        "desert_landscape_aerial",
+        "night_golf_glowing_ball"
       ]
     }
   ]
