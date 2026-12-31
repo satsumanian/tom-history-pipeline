@@ -1,5 +1,5 @@
 {
-  "episode_count": 20,
+  "episode_count": 21,
   "completed_episodes": [
     {
       "ep": 1,
@@ -247,6 +247,20 @@
         "opal_vein_macro",
         "desert_landscape_aerial",
         "night_golf_glowing_ball"
+      ]
+    },
+    {
+      "ep": 21,
+      "id": "haskell_library_border",
+      "category": "border_anomaly",
+      "visual_theme": "editorial_vox",
+      "bgm_mood": "quirky_investigative",
+      "used_angles": [
+        "45th_parallel_geography",
+        "international_border_loophole",
+        "family_reunion_human_story",
+        "modern_security_escalation",
+        "community_resistance_fundraising"
       ]
     }
   ]
