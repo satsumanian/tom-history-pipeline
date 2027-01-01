@@ -1,5 +1,5 @@
 {
-  "episode_count": 21,
+  "episode_count": 22,
   "completed_episodes": [
     {
       "ep": 1,
@@ -261,6 +261,19 @@
         "family_reunion_human_story",
         "modern_security_escalation",
         "community_resistance_fundraising"
+      ]
+    },
+    {
+      "ep": 22,
+      "id": "centralia_mine_fire",
+      "category": "forbidden_place",
+      "visual_theme": "tactical_dark",
+      "bgm_mood": "mystery_pulse",
+      "used_angles": [
+        "subterranean_coal_fire",
+        "mine_cleanup_disaster",
+        "eminent_domain_evacuation",
+        "sinkhole_survivor_story"
       ]
     }
   ]

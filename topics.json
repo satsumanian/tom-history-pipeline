@@ -1166,5 +1166,152 @@
     "human_wildcard": "Residents can walk to the post office, police station, grocery store, and church without ever stepping outside into the freezing weather.",
     "debate_seed": "Would you trade traditional suburban life to live inside a single self-contained mega-building?",
     "used": false
+  },
+  {
+    "id": "llivia_spanish_exclave",
+    "category": "border_anomaly",
+    "region_label": "PYRENEES, EUROPE",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "quirky_investigative",
+    "center_lat": 42.4647,
+    "center_lon": 1.9806,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Spain",
+      "France"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Llívia"
+    ],
+    "media_queries": [
+      "Llivia aerial map",
+      "Llivia Spanish enclave France"
+    ],
+    "hook_paradox": "This Spanish town sits completely trapped inside France by an ancient treaty loop.",
+    "comparison_anchor": "About the size of Central Park in New York.",
+    "locked_payoff": "When Spain ceded thirty-three villages to France in 1659, Llívia was excluded because it held official status as a municipal town rather than a village. It remained a Spanish island within French territory.",
+    "human_wildcard": "Local residents once used a neutral corridor road without stopping to travel to Spain, triggering hilarious police check standoffs whenever someone pulled over to buy groceries.",
+    "debate_seed": "Should ancient enclave towns be integrated into host countries or kept historic?",
+    "used": false
+  },
+  {
+    "id": "busingen_german_exclave",
+    "category": "border_anomaly",
+    "region_label": "UPPER RHINE, EUROPE",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "tense_geopolitics",
+    "center_lat": 47.6961,
+    "center_lon": 8.6917,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Germany",
+      "Switzerland"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Büsingen am Hochrhein"
+    ],
+    "media_queries": [
+      "Busingen am Hochrhein map",
+      "Busingen German enclave Switzerland"
+    ],
+    "hook_paradox": "This German village operates entirely on Swiss currency and foreign emergency services.",
+    "comparison_anchor": "Roughly double the footprint of Monaco.",
+    "locked_payoff": "After an 18th-century noble feud prevented Austria from trading the land to Switzerland, it eventually became part of the German Empire while remaining economically integrated into Switzerland.",
+    "human_wildcard": "The town has two different postal codes and phone country codes, so residents pick whichever provider gives them cheaper rates depending on who they call.",
+    "debate_seed": "Would you prefer living under two governments at once or just one?",
+    "used": false
+  },
+  {
+    "id": "neutral_moresnet_microstate",
+    "category": "border_anomaly",
+    "region_label": "WESTERN EUROPE",
+    "preferred_theme": "vintage_parchment",
+    "preferred_bgm": "cinematic_discovery",
+    "center_lat": 50.7333,
+    "center_lon": 6.0167,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Belgium",
+      "Germany",
+      "Netherlands"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Neutral Moresnet"
+    ],
+    "media_queries": [
+      "Neutral Moresnet historic map",
+      "Neutral Moresnet zinc mine"
+    ],
+    "hook_paradox": "This tiny European triangle survived a century without any country ruling it.",
+    "comparison_anchor": "Roughly the size of London's Hyde Park.",
+    "locked_payoff": "Neither Prussia nor the Netherlands could agree on who owned a valuable zinc mine in 1816, so they agreed to rule the territory jointly as a neutral condominium until World War I.",
+    "human_wildcard": "Local enthusiasts tried turning Moresnet into the world's first country where Esperanto was spoken as the primary official language.",
+    "debate_seed": "Could a lawless neutral zone succeed in modern Europe today?",
+    "used": false
+  },
+  {
+    "id": "kowloon_walled_city",
+    "category": "isolated_settlement",
+    "region_label": "HONG KONG",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 22.3322,
+    "center_lon": 114.1903,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "Hong Kong",
+      "China",
+      "United Kingdom"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Kowloon Walled City"
+    ],
+    "media_queries": [
+      "Kowloon Walled City cross section",
+      "Kowloon Walled City dense street"
+    ],
+    "hook_paradox": "33,000 residents packed into one city block with zero laws or government.",
+    "comparison_anchor": "Denser than 100 Manhattan blocks squeezed into a single football stadium.",
+    "locked_payoff": "A diplomatic loophole in the 1898 lease left the ancient Chinese military fort under Chinese jurisdiction within British Hong Kong, creating an ungoverned enclave where neither nation enforced law.",
+    "human_wildcard": "Rooftops were connected by makeshift bridges, allowing kids to cross the entire district without their feet touching the ground.",
+    "debate_seed": "Was Kowloon Walled City an urban nightmare or an impressive community miracle?",
+    "used": false
+  },
+  {
+    "id": "centralia_mine_fire",
+    "category": "forbidden_place",
+    "region_label": "PENNSYLVANIA, USA",
+    "preferred_theme": "tactical_dark",
+    "preferred_bgm": "mystery_pulse",
+    "center_lat": 40.8039,
+    "center_lon": -76.34,
+    "default_zoom": 8.5,
+    "primary_countries": [
+      "United States"
+    ],
+    "custom_shapes": [],
+    "custom_lines": [],
+    "wiki_titles": [
+      "Centralia, Pennsylvania",
+      "Centralia mine fire"
+    ],
+    "media_queries": [
+      "Centralia Pennsylvania smoke highway",
+      "Centralia coal mine fire"
+    ],
+    "hook_paradox": "An underground fire beneath this abandoned American town has burned for sixty years.",
+    "comparison_anchor": "An underground inferno stretching across area equal to 300 football fields.",
+    "locked_payoff": "A trash burn in a former strip mine pit ignited an exposed coal seam in 1962, spreading into vast underground coal veins that are expected to burn for over two centuries.",
+    "human_wildcard": "A 12-year-old boy was saved by his cousin when a sinkhole suddenly opened underneath his feet, spewing lethal carbon monoxide fumes.",
+    "debate_seed": "Should government force remaining residents out of hazardous towns or let them stay?",
+    "used": true
   }
 ]
