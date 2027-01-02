@@ -1,5 +1,5 @@
 {
-  "episode_count": 22,
+  "episode_count": 23,
   "completed_episodes": [
     {
       "ep": 1,
@@ -274,6 +274,19 @@
         "mine_cleanup_disaster",
         "eminent_domain_evacuation",
         "sinkhole_survivor_story"
+      ]
+    },
+    {
+      "ep": 23,
+      "id": "jan_mayen_volcano",
+      "category": "isolated_settlement",
+      "visual_theme": "satellite_earth",
+      "bgm_mood": "cinematic_discovery",
+      "used_angles": [
+        "volcanic_isolation",
+        "meteorological_anchor",
+        "logistical_nightmare",
+        "military_fortification"
       ]
     }
   ]

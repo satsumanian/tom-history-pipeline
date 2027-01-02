@@ -1137,7 +1137,7 @@
     "locked_payoff": "It serves as a critical meteorological anchor point in the North Atlantic, prompting Norway to maintain a rotating staff of military and scientific personnel.",
     "human_wildcard": "Supplies can only be delivered a few times a year because the island lacks any natural harbor or safe landing strip for commercial jets.",
     "debate_seed": "Should remote Arctic islands without indigenous populations be turned into unpopulated nature reserves?",
-    "used": false
+    "used": true
   },
   {
     "id": "whittier_alaska_town",
